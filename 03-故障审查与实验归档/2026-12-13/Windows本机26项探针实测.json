@@ -1,0 +1,264 @@
+{
+  "python": "3.14.6",
+  "sqlite": "3.50.4",
+  "git": "git version 2.53.0.windows.2",
+  "system": "Windows",
+  "checks": 26,
+  "results": {
+    "T01": {
+      "kind": "git",
+      "observed": {
+        "distinct_indexes": 3,
+        "A_locked": 128,
+        "B_locked": 0
+      }
+    },
+    "T02": {
+      "kind": "git",
+      "observed": {
+        "distinct_commits": true,
+        "status": "",
+        "staged": [],
+        "since_base": [
+          "part.txt"
+        ]
+      }
+    },
+    "T03": {
+      "kind": "git",
+      "observed": {
+        "rename_detected": [
+          "display.txt"
+        ],
+        "expanded": [
+          "display.txt",
+          "rules.txt"
+        ]
+      }
+    },
+    "T04": {
+      "kind": "git",
+      "observed": {
+        "stale_update_exit": 128,
+        "intervening_commit_preserved": true
+      }
+    },
+    "T05": {
+      "kind": "old+git",
+      "observed": {
+        "old_batch": [
+          [
+            "X",
+            "go-1017"
+          ],
+          [
+            "Y",
+            "go-1017"
+          ]
+        ],
+        "git_merge_exit": 1,
+        "unmerged": true,
+        "prefix_conflict": true
+      }
+    },
+    "T06": {
+      "kind": "git",
+      "observed": {
+        "plain_status": "",
+        "including_ignored": "!! work.local"
+      }
+    },
+    "T07": {
+      "kind": "git+python",
+      "observed": {
+        "base": 0,
+        "candidate": 1,
+        "error": "ModuleNotFoundError"
+      }
+    },
+    "T08": {
+      "kind": "sqlite",
+      "observed": {
+        "deferred_upgrade": "SQLITE_BUSY_SNAPSHOT",
+        "stale_epoch_rows": 0
+      }
+    },
+    "T09": {
+      "kind": "sqlite",
+      "observed": {
+        "usable_after_with": true,
+        "passive_with_reader": [
+          0,
+          26,
+          1
+        ],
+        "passive_after_release": [
+          0,
+          26,
+          26
+        ]
+      }
+    },
+    "T10": {
+      "kind": "sqlite",
+      "observed": {
+        "main_file_only": "RUNNING",
+        "integrity": "ok",
+        "online_backup": "ACCEPTED",
+        "actual": "ACCEPTED"
+      }
+    },
+    "T11": {
+      "kind": "sqlite_model",
+      "observed": {
+        "stale_delete_by_id": 1,
+        "stale_delete_scoped": 0,
+        "owner_after_guard": "B"
+      }
+    },
+    "T12": {
+      "kind": "sqlite_model",
+      "observed": {
+        "events": "AABB",
+        "assemblies_queued": 1
+      }
+    },
+    "T13": {
+      "kind": "python",
+      "observed": {
+        "default_accepted": 5,
+        "strict_rejected": 5
+      }
+    },
+    "T14": {
+      "kind": "old",
+      "observed": {
+        "returned_events": 1,
+        "terminal_proven": false
+      }
+    },
+    "T15": {
+      "kind": "old+model",
+      "observed": {
+        "single_author_guard": true,
+        "all_writer_guard": false
+      }
+    },
+    "T16": {
+      "kind": "old+model",
+      "observed": {
+        "single_meter_helper": true,
+        "complete_input_guard": false,
+        "three_meter_decision": "BLOCK",
+        "rolling_remaining": 70
+      }
+    },
+    "T17": {
+      "kind": "bounded_model",
+      "observed": {
+        "valid_orders": 20,
+        "bad_if_id_only": 10,
+        "bad_with_generation": 0,
+        "example": "X1B2R"
+      }
+    },
+    "T18": {
+      "kind": "bounded_model",
+      "observed": {
+        "valid_orders": 6,
+        "bad_split": 4,
+        "bad_atomic": 0
+      }
+    },
+    "T19": {
+      "kind": "model",
+      "observed": {
+        "hold_parent_lock_deadlock": true,
+        "transferred_deadlock": false
+      }
+    },
+    "T20": {
+      "kind": "model",
+      "observed": {
+        "counterexamples": [
+          "CONFIRMED",
+          "UNRESOLVED",
+          "CONFIRMED",
+          "UNRESOLVED",
+          "NO_REPRO"
+        ]
+      }
+    },
+    "T21": {
+      "kind": "model",
+      "observed": {
+        "by_own_version": [
+          "A"
+        ],
+        "invalidate": [
+          "A",
+          "B",
+          "C"
+        ],
+        "keep": [
+          "D"
+        ]
+      }
+    },
+    "T22": {
+      "kind": "model",
+      "observed": {
+        "any_success": true,
+        "current_session_success": false
+      }
+    },
+    "T23": {
+      "kind": "model",
+      "observed": {
+        "global_stop": [],
+        "allowed_with_admission_tokens": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    "T24": {
+      "kind": "sqlite_model",
+      "observed": {
+        "orders": 20,
+        "cut_points": 5,
+        "commit_sides": 2,
+        "passed": 200
+      }
+    },
+    "T25": {
+      "kind": "sqlite_model",
+      "observed": {
+        "accepted": 1,
+        "held": 7,
+        "repeated": "REPLAY",
+        "after": {
+          "rolling": 0,
+          "weekly": 0,
+          "monthly": 0
+        }
+      }
+    },
+    "T26": {
+      "kind": "sqlite_model",
+      "observed": {
+        "before": {
+          "rolling": 1,
+          "weekly": 1,
+          "monthly": 0
+        },
+        "after": {
+          "rolling": 1,
+          "weekly": 1,
+          "monthly": 0
+        },
+        "decision": "HOLD"
+      }
+    }
+  }
+}

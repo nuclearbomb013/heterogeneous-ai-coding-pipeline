@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4.1.0/release-attestation.schema.json",
+  "title": "ReleaseAttestationV4_1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "delivery_id",
+    "evidence_digest",
+    "bindings",
+    "excluded_author_sessions",
+    "gates_passed",
+    "counterexample_status",
+    "attestations",
+    "human_approval",
+    "eligible_for_merge",
+    "rollback_hint"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.1.0" },
+    "delivery_id": { "type": "string", "minLength": 1 },
+    "evidence_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_base_sha",
+        "base_tree_sha",
+        "candidate_sha",
+        "candidate_tree_sha",
+        "manifest_digest",
+        "contract_version",
+        "verification_rules_hash",
+        "test_suite_hash"
+      ],
+      "properties": {
+        "required_base_sha": {
+          "type": "string",
+          "description": "最后一跳合入前必须核对的预期目标基线 SHA，防止签核与合入之间主干漂移 (F-GIT-10/T04)",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "base_tree_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "candidate_sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+        "candidate_tree_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "manifest_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "contract_version": { "type": "string", "minLength": 1 },
+        "verification_rules_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "test_suite_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "excluded_author_sessions": {
+      "type": "array",
+      "minItems": 1,
+      "description": "参与本交付单元（含骨架、所有子卡与所有修复）的全部作者会话全集，禁止任一成员投票 (F-AGT-07/T15)",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "gates_passed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "local",
+        "scope_no_renames",
+        "integration",
+        "hidden_tests",
+        "zero_skipped_required_tests",
+        "counterexamples_resolved"
+      ],
+      "properties": {
+        "local": { "const": true },
+        "scope_no_renames": { "const": true },
+        "integration": { "const": true },
+        "hidden_tests": { "const": true },
+        "zero_skipped_required_tests": { "const": true },
+        "counterexamples_resolved": { "const": true }
+      }
+    },
+    "counterexample_status": {
+      "enum": ["CLEAN", "UNRESOLVED", "BLOCKED"],
+      "description": "仅 CLEAN 允许放行；环境异常/超时均为 UNRESOLVED 严禁视同无阻断 (P0-4/T20)"
+    },
+    "attestations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "session_id", "identity_trust", "bound_digest", "verdict", "blocker_count"],
+        "properties": {
+          "role": { "enum": ["astra-medium", "neon-high", "neon-xhigh", "astra-high", "human"] },
+          "session_id": { "type": "string", "minLength": 1 },
+          "identity_trust": {
+            "enum": ["controller_verified", "human_declared"],
+            "description": "非 CLI 交互通道不能由程序证明会话身份时必须标为 human_declared (F-AGT-07)"
+          },
+          "bound_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "verdict": { "const": "pass" },
+          "blocker_count": { "const": 0 }
+        }
+      }
+    },
+    "human_approval": {
+      "type": ["object", "null"],
+      "description": "高风险任务必须在 WAIT_HUMAN_APPROVAL 态获得绑定同一 evidence_digest 的显式人工批准 (P0-4)",
+      "additionalProperties": false,
+      "required": ["required", "approved", "approver", "bound_digest", "approved_at"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "approved": { "type": "boolean" },
+        "approver": { "type": ["string", "null"] },
+        "bound_digest": { "type": ["string", "null"] },
+        "approved_at": { "type": ["string", "null"] }
+      }
+    },
+    "eligible_for_merge": { "type": "boolean" },
+    "rollback_hint": { "type": "string", "minLength": 1 }
+  }
+}

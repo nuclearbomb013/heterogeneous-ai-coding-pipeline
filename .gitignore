@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Orchestrator runtime & SQLite WAL state
+.orch/
+*.db
+*.db-wal
+*.db-shm
+worktrees/
+quarantine/
+
+# Secrets & local overrides
+.env
+.env.*
+*.local
+local-run.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,9 @@
+task,run,policy,merge_ready,minutes,severe_miss
+demo01,1,base,0,9,0
+demo01,1,new,1,12,0
+demo01,2,base,1,8,0
+demo01,2,new,1,10,0
+demo02,1,base,1,11,0
+demo02,1,new,0,13,0
+demo02,2,base,1,10,0
+demo02,2,new,1,10,0

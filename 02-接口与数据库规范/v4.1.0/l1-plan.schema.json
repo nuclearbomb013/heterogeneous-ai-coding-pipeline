@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4.1.0/l1-plan.schema.json",
+  "title": "L1PlanV4_1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "plan_id",
+    "attempt_id",
+    "base_sha",
+    "base_tree_sha",
+    "fast_path",
+    "contract_version",
+    "invariants",
+    "tasks",
+    "hidden_tests",
+    "uncertainties"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.1.0" },
+    "plan_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$" },
+    "attempt_id": {
+      "type": "string",
+      "description": "回显交接单中的唯一 attempt_id，防止人工粘贴串台或迟到覆盖 (F-BRG-04/P0-3)",
+      "minLength": 8,
+      "maxLength": 64
+    },
+    "base_sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "base_tree_sha": {
+      "type": "string",
+      "description": "不可变基线树对象哈希，所有补丁与重命名对比基于 tree 对象而非暂存区 (F-GIT-07/08)",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "fast_path": { "type": "boolean" },
+    "contract_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "invariants": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "statement"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^INV[0-9]+$" },
+          "statement": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "reusable_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "symbol", "note"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "symbol": { "type": "string", "minLength": 1 },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "deps",
+          "reads",
+          "writes",
+          "path_types",
+          "resources",
+          "risk",
+          "suggested_assignee",
+          "estimated_minutes",
+          "acceptance_ids",
+          "allow_l2_expand"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]{0,15}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "deps": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "reads": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "writes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "path_types": {
+            "type": "object",
+            "description": "显式声明写集路径节点类型，用于检测文件与目录前缀冲突 (F-GIT-09/T05)",
+            "additionalProperties": { "enum": ["file", "dir"] }
+          },
+          "resources": {
+            "type": "array",
+            "description": "非文件共享资源锁，如 db:sqlite, port:8000, lock:package",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          },
+          "risk": { "enum": ["routine", "feature", "critical"] },
+          "suggested_assignee": { "enum": ["ds-1017", "astra-medium", "astra-high"] },
+          "estimated_minutes": { "type": "integer", "minimum": 1, "maximum": 120 },
+          "acceptance_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^AC[0-9]+$" } },
+          "allow_l2_expand": { "type": "boolean" }
+        }
+      }
+    },
+    "hidden_tests": {
+      "type": "array",
+      "description": "仅黑盒/公共契约级验收用例，存放在控制器独占的只读受信目录",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "description", "covers_invariants", "test_file_relpath", "code"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^AC[0-9]+$" },
+          "kind": {
+            "enum": ["preserve", "new"],
+            "description": "preserve=既有回归(基线必过)；new=新增行为(基线应按预期断言失败)"
+          },
+          "description": { "type": "string", "minLength": 1 },
+          "covers_invariants": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^INV[0-9]+$" } },
+          "test_file_relpath": { "type": "string", "minLength": 1 },
+          "code": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "uncertainties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "blocking", "options"],
+        "properties": {
+          "topic": { "type": "string", "minLength": 1 },
+          "blocking": { "type": "boolean" },
+          "options": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

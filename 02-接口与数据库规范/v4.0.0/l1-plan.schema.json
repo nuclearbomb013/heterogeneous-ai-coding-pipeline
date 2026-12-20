@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4/l1-plan.schema.json",
+  "title": "L1Plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "plan_id",
+    "base_sha",
+    "fast_path",
+    "contract_version",
+    "invariants",
+    "tasks",
+    "hidden_tests",
+    "uncertainties"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.0" },
+    "plan_id": { "type": "string", "minLength": 1 },
+    "base_sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "fast_path": { "type": "boolean" },
+    "contract_version": { "type": "string", "minLength": 1 },
+    "invariants": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "reusable_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "symbol", "note"],
+        "properties": {
+          "path": { "type": "string" },
+          "symbol": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "deps",
+          "reads",
+          "writes",
+          "resources",
+          "risk",
+          "suggested_assignee",
+          "estimated_minutes",
+          "acceptance_ids",
+          "allow_l2_expand"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]{0,15}$" },
+          "title": { "type": "string", "minLength": 1 },
+          "deps": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "reads": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "writes": { "type": "array", "minItems": 1, "items": { "type": "string" }, "uniqueItems": true },
+          "resources": {
+            "type": "array",
+            "description": "非文件共享资源锁，如 db:sqlite, port:8000, lock:package",
+            "items": { "type": "string" },
+            "uniqueItems": true
+          },
+          "risk": { "enum": ["routine", "feature", "critical"] },
+          "suggested_assignee": { "enum": ["ds-1017", "astra-medium", "astra-high"] },
+          "estimated_minutes": { "type": "integer", "minimum": 1, "maximum": 120 },
+          "acceptance_ids": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "allow_l2_expand": { "type": "boolean" }
+        }
+      }
+    },
+    "hidden_tests": {
+      "type": "array",
+      "description": "仅黑盒/公共契约级验收用例，存放在 worktree 外的受信目录",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description", "covers_invariants", "test_file_relpath", "code"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^AC[0-9]+$" },
+          "description": { "type": "string" },
+          "covers_invariants": { "type": "array", "items": { "type": "string" } },
+          "test_file_relpath": { "type": "string" },
+          "code": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "uncertainties": {
+      "type": "array",
+      "description": "缺乏代码证据的产品语义冲突点；非空且标为 blocking 时暂停等待人工拍板",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "blocking", "options"],
+        "properties": {
+          "topic": { "type": "string" },
+          "blocking": { "type": "boolean" },
+          "options": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4/review-counterexample.schema.json",
+  "title": "IndependentReview",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "candidate_sha",
+    "verdict",
+    "blockers",
+    "suggestions",
+    "untested_risks",
+    "covered_acceptance_ids"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.0" },
+    "candidate_sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "verdict": { "enum": ["pass", "block", "needs_evidence"] },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "file",
+          "line",
+          "violated_invariant",
+          "trigger_input",
+          "expected",
+          "actual",
+          "severity",
+          "counterexample"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "violated_invariant": { "type": "string" },
+          "trigger_input": { "type": "string" },
+          "expected": { "type": "string" },
+          "actual": { "type": "string" },
+          "severity": { "enum": ["critical", "major"] },
+          "counterexample": {
+            "type": ["object", "null"],
+            "description": "供 [11] 隔离沙箱直接执行的最小复现测试；无可执行反例且属严重问题时转人工复核",
+            "additionalProperties": false,
+            "required": ["runner_id", "code"],
+            "properties": {
+              "runner_id": { "type": "string" },
+              "code": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "suggestions": { "type": "array", "items": { "type": "string" } },
+    "untested_risks": { "type": "array", "items": { "type": "string" } },
+    "covered_acceptance_ids": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4.1.0/review-counterexample.schema.json",
+  "title": "IndependentReviewV4_1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "delivery_id",
+    "candidate_tree_sha",
+    "verdict",
+    "blockers",
+    "suggestions",
+    "untested_risks",
+    "covered_acceptance_ids"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.1.0" },
+    "attempt_id": { "type": "string", "minLength": 8, "maxLength": 64 },
+    "delivery_id": { "type": "string", "minLength": 1 },
+    "candidate_tree_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "verdict": {
+      "enum": ["pass", "block", "needs_evidence"],
+      "description": "三态结论；仅当所有必需审查者明确返回 pass 且全部反例处理完毕才允许放行 (P0-4)"
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "file",
+          "line",
+          "acceptance_id",
+          "violated_invariant",
+          "behavior_kind",
+          "trigger_input",
+          "expected",
+          "actual",
+          "severity",
+          "counterexample"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "file": { "type": "string", "minLength": 1 },
+          "line": { "type": "integer", "minimum": 1 },
+          "acceptance_id": { "type": "string", "pattern": "^AC[0-9]+$" },
+          "violated_invariant": { "type": "string", "pattern": "^INV[0-9]+$" },
+          "behavior_kind": {
+            "enum": ["preserve", "new"],
+            "description": "preserve=回归(基线必过且候选失败)；new=新增要求(基线与候选可因同一约定断言失败) (F-AGT-08/T20)"
+          },
+          "trigger_input": { "type": "string", "minLength": 1 },
+          "expected": { "type": "string", "minLength": 1 },
+          "actual": { "type": "string", "minLength": 1 },
+          "severity": { "enum": ["critical", "major"] },
+          "counterexample": {
+            "type": ["object", "null"],
+            "description": "供受限隔离环境执行的最小复现代码；若隔离不可用或超时/环境报错则保持 UNRESOLVED 转人工 (P0-4/F-AGT-06/08)",
+            "additionalProperties": false,
+            "required": ["runner_id", "code"],
+            "properties": {
+              "runner_id": { "type": "string", "minLength": 1 },
+              "code": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "suggestions": { "type": "array", "items": { "type": "string" } },
+    "untested_risks": { "type": "array", "items": { "type": "string" } },
+    "covered_acceptance_ids": { "type": "array", "items": { "type": "string", "pattern": "^AC[0-9]+$" } }
+  }
+}

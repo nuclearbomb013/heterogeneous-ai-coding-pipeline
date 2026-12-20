@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4/verification-report.schema.json",
+  "title": "VerificationReport",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "run_id",
+    "commit_sha",
+    "passed",
+    "checks",
+    "failure_category"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.0" },
+    "task_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "commit_sha": { "type": "string" },
+    "passed": { "type": "boolean" },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope_ok", "locked_tests_intact", "lint_type_ok", "unit_tests_ok"],
+      "properties": {
+        "scope_ok": { "type": "boolean" },
+        "out_of_scope_files": { "type": "array", "items": { "type": "string" } },
+        "locked_tests_intact": { "type": "boolean" },
+        "lint_type_ok": { "type": "boolean" },
+        "unit_tests_ok": { "type": "boolean" },
+        "exit_codes": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "minimal_error_excerpt": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "failure_category": {
+      "enum": ["none", "local", "repeat", "scope_violation", "test_tampered", "contract", "infra"]
+    }
+  }
+}

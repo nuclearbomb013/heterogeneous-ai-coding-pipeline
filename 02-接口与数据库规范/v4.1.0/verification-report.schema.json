@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4.1.0/verification-report.schema.json",
+  "title": "VerificationReportV4_1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "stage",
+    "target_id",
+    "attempt_id",
+    "generation",
+    "base_tree_sha",
+    "candidate_tree_sha",
+    "passed",
+    "checks",
+    "test_manifest_result",
+    "failure_category"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.1.0" },
+    "stage": { "enum": ["core_precheck", "local_verify", "integration_verify"] },
+    "target_id": { "type": "string", "minLength": 1 },
+    "attempt_id": { "type": "string", "minLength": 8 },
+    "generation": { "type": "integer", "minimum": 1 },
+    "base_tree_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "candidate_tree_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "passed": { "type": "boolean" },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope_ok",
+        "no_rename_expanded_paths",
+        "untracked_clean",
+        "locked_tests_intact",
+        "lint_type_ok",
+        "protected_rules_touched",
+        "fast_path_revoked"
+      ],
+      "properties": {
+        "scope_ok": { "type": "boolean" },
+        "no_rename_expanded_paths": {
+          "type": "array",
+          "description": "通过 git diff --no-renames --name-status -z 展开的全部删改路径 (F-GIT-08/T03)",
+          "items": { "type": "string" }
+        },
+        "out_of_scope_files": { "type": "array", "items": { "type": "string" } },
+        "untracked_clean": { "type": "boolean" },
+        "locked_tests_intact": { "type": "boolean" },
+        "lint_type_ok": { "type": "boolean" },
+        "protected_rules_touched": {
+          "type": "array",
+          "description": "按实际 Diff 复判命中的受保护文件/依赖/迁移/CI 规则 (P0-4)",
+          "items": { "type": "string" }
+        },
+        "fast_path_revoked": { "type": "boolean" },
+        "exit_codes": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "minimal_error_excerpt": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "test_manifest_result": {
+      "type": "object",
+      "description": "结构化测试清单核对，严禁仅凭进程退出码为 0 放行，必测项被跳过或缺失必判失败 (P0-2)",
+      "additionalProperties": false,
+      "required": [
+        "required_pass_ids",
+        "expected_stub_fail_ids",
+        "executed_ids",
+        "passed_ids",
+        "failed_ids",
+        "skipped_ids",
+        "errored_ids",
+        "missing_required_ids",
+        "manifest_satisfied"
+      ],
+      "properties": {
+        "required_pass_ids": { "type": "array", "items": { "type": "string" } },
+        "expected_stub_fail_ids": {
+          "type": "array",
+          "description": "仅 core_precheck 非空：预期因 NotImplementedError 失败的空桩行为测试 ID",
+          "items": { "type": "string" }
+        },
+        "executed_ids": { "type": "array", "items": { "type": "string" } },
+        "passed_ids": { "type": "array", "items": { "type": "string" } },
+        "failed_ids": { "type": "array", "items": { "type": "string" } },
+        "skipped_ids": { "type": "array", "items": { "type": "string" } },
+        "errored_ids": { "type": "array", "items": { "type": "string" } },
+        "missing_required_ids": { "type": "array", "items": { "type": "string" } },
+        "manifest_satisfied": { "type": "boolean" }
+      }
+    },
+    "failure_category": {
+      "enum": [
+        "none",
+        "local",
+        "repeat",
+        "scope_violation",
+        "test_tampered",
+        "missing_or_skipped_test",
+        "contract",
+        "flaky_unresolved",
+        "infra"
+      ]
+    }
+  }
+}

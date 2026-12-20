@@ -1,0 +1,2216 @@
+{
+  "schema_version": "1.1",
+  "generated_at": "2026-12-13",
+  "target_architecture": "异构 AI 编码管线 V4.0 (Windows + OpenCode CLI 并发 + Antigravity/Codex 非 CLI 桥接 + SQLite + Git Worktree)",
+  "complements": "problems/DESIGN-REVIEW.md",
+  "notes": "保留 28 个原 ID，核订原条目并追加 20 项。P0 表示在该条件可触发的模式启用前必须有阻断措施，不按发生频率打分。P1 表示优先治理的可恢复故障或有条件的版本问题。先按 activation_gates 选择本次启用的模式。",
+  "summary": {
+    "total_scenarios": 48,
+    "by_severity": {
+      "P0": 29,
+      "P1": 19
+    },
+    "by_domain": {
+      "agent_semantics": 8,
+      "cli_runtime": 8,
+      "git_windows": 10,
+      "hybrid_bridge": 5,
+      "orchestration": 3,
+      "quota_economics": 7,
+      "security_shared_state": 1,
+      "sqlite_state": 6
+    },
+    "by_source": {
+      "architecture_deduction": 14,
+      "documented_mechanism": 6,
+      "local_probe": 12,
+      "model_check": 10,
+      "prototype_probe": 6
+    },
+    "new": {
+      "total_scenarios": 20,
+      "by_severity": {
+        "P0": 16,
+        "P1": 4
+      },
+      "by_domain": {
+        "agent_semantics": 2,
+        "cli_runtime": 3,
+        "git_windows": 4,
+        "hybrid_bridge": 1,
+        "orchestration": 3,
+        "quota_economics": 4,
+        "sqlite_state": 3
+      }
+    },
+    "prior": {
+      "total_scenarios": 28,
+      "by_severity": {
+        "P0": 11,
+        "P1": 17
+      },
+      "by_domain": {
+        "agent_semantics": 6,
+        "cli_runtime": 5,
+        "git_windows": 6,
+        "hybrid_bridge": 4,
+        "quota_economics": 3,
+        "security_shared_state": 1,
+        "sqlite_state": 3
+      }
+    },
+    "severity_changes": {
+      "F-DB-03": [
+        "P1",
+        "P0"
+      ],
+      "F-AGT-06": [
+        "P1",
+        "P0"
+      ]
+    }
+  },
+  "input_sha256": {
+    "failure-scenarios.json": "e5c83b995a4c3132ba4df63df0665e5b32bfc648e6573e637f1b0b18d88f4ce7",
+    "DESIGN.md": "9525340b20e54a786980f9d7b00ade4d2fa324682174e6d6afa8847b6c2767f4",
+    "DESIGN-REVIEW.md": "b72fbed3c5d82d31b7cf50836e1114eca01cf23023a812835376d2da2c036be3",
+    "routing.py": "f8e040ec3792b55695acb121df1b8ff7835166d507b694a4b1e53e27a0220dbd",
+    "adapters.py": "43aa0d9abb847197b452967301141f7b8318507a25ab9161778200b9913c17bd"
+  },
+  "evidence_guide": {
+    "prototype_probe": "旧 Pipeline-Lab 函数的合成输入，可能附带规则对照。",
+    "local_probe": "隔离临时样例验证机制或反例。",
+    "model_check": "简化状态或 SQL 模型。计数不是发生率。",
+    "documented_mechanism": "官方说明支持该机制，设备、版本与配置待核。",
+    "architecture_deduction": "设计推演。引用为相关事实或参考方案，不能证明此项目已发生。",
+    "prior_source": "保留原始来源标签，未继承 community_verified 可信等级。",
+    "scope": "probe_ids 是部分证据，不表示对应 fault_injection_test 全部完成。未运行 Windows、真实代理、额度接口、生产调度器或付费请求。"
+  },
+  "activation_gates": {
+    "offline_receiver": [
+      "F-BRG-05",
+      "F-DB-03",
+      "F-DB-04",
+      "F-DB-05",
+      "F-GIT-07",
+      "F-GIT-08"
+    ],
+    "parallel_delegation": [
+      "F-GIT-09",
+      "F-ORC-01",
+      "F-ORC-02",
+      "F-ORC-03",
+      "F-QTA-05",
+      "F-QTA-07"
+    ],
+    "live_automation": [
+      "F-CLI-01",
+      "F-CLI-02",
+      "F-CLI-03",
+      "F-CLI-06",
+      "F-CLI-07",
+      "F-CLI-08",
+      "F-AGT-06",
+      "F-QTA-04",
+      "F-QTA-06"
+    ],
+    "release": [
+      "F-GIT-10",
+      "F-AGT-07",
+      "F-AGT-08",
+      "F-AGT-02",
+      "F-AGT-03"
+    ]
+  },
+  "references": {
+    "G1": {
+      "title": "Git独立索引与共享引用",
+      "url": "https://git-scm.com/docs/git-worktree"
+    },
+    "G2": {
+      "title": "Git路径与重命名",
+      "url": "https://git-scm.com/docs/git-diff"
+    },
+    "G3": {
+      "title": "Git状态与忽略文件",
+      "url": "https://git-scm.com/docs/git-status"
+    },
+    "G4": {
+      "title": "Git按预期旧值更新引用",
+      "url": "https://git-scm.com/docs/git-update-ref"
+    },
+    "G5": {
+      "title": "Git换行属性",
+      "url": "https://git-scm.com/docs/gitattributes"
+    },
+    "G6": {
+      "title": "Git提交选项",
+      "url": "https://git-scm.com/docs/git-commit"
+    },
+    "S1": {
+      "title": "SQLite日志、持久性和WAL-reset版本",
+      "url": "https://sqlite.org/wal.html"
+    },
+    "S2": {
+      "title": "SQLite事务隔离",
+      "url": "https://sqlite.org/isolation.html"
+    },
+    "S3": {
+      "title": "SQLite在线备份",
+      "url": "https://www.sqlite.org/backup.html"
+    },
+    "S4": {
+      "title": "SQLite检查点统计",
+      "url": "https://www.sqlite.org/pragma.html#pragma_wal_checkpoint"
+    },
+    "P1": {
+      "title": "Python连接上下文",
+      "url": "https://docs.python.org/3/library/sqlite3.html"
+    },
+    "P2": {
+      "title": "Python重复键与非有限数",
+      "url": "https://docs.python.org/3/library/json.html"
+    },
+    "P3": {
+      "title": "Python进程与管道",
+      "url": "https://docs.python.org/3/library/subprocess.html"
+    },
+    "W1": {
+      "title": "Windows文件共享模式",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew"
+    },
+    "W2": {
+      "title": "Windows匿名管道",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/namedpipeapi/nf-namedpipeapi-createpipe"
+    },
+    "W3": {
+      "title": "Windows命令行长度",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw"
+    },
+    "W4": {
+      "title": "Windows路径限制",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation"
+    },
+    "W5": {
+      "title": "Windows作业对象",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects"
+    },
+    "W6": {
+      "title": "Windows沙箱选项",
+      "url": "https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file"
+    },
+    "O1": {
+      "title": "OpenCode后台服务",
+      "url": "https://opencode.ai/docs/cli/"
+    },
+    "O2": {
+      "title": "OpenCode命令及输出格式",
+      "url": "https://opencode.ai/docs/cli/commands"
+    },
+    "O3": {
+      "title": "OpenCode权限与版本差异",
+      "url": "https://opencode.ai/docs/permissions/"
+    },
+    "O4": {
+      "title": "OpenCode子会话与步数",
+      "url": "https://opencode.ai/docs/agents/"
+    },
+    "O5": {
+      "title": "Go用量窗口、状态与余额回退",
+      "url": "https://opencode.ai/docs/console/go/"
+    },
+    "H1": {
+      "title": "HTTP限流语义",
+      "url": "https://www.rfc-editor.org/rfc/rfc6585.html#section-4"
+    },
+    "A1": {
+      "title": "AWS幂等记录与迟到请求",
+      "url": "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/"
+    },
+    "A2": {
+      "title": "AWS并行分支汇合",
+      "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-parallel.html"
+    },
+    "A3": {
+      "title": "GitHub候选队列",
+      "url": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue"
+    },
+    "A4": {
+      "title": "OpenAI新增行为与回归测试",
+      "url": "https://openai.com/index/introducing-swe-bench-verified/"
+    },
+    "A5": {
+      "title": "Stripe工作区与重试策略",
+      "url": "https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2"
+    }
+  },
+  "probe_observations": {
+    "python": "3.12.16",
+    "sqlite": "3.53.1",
+    "git": "git version 2.56.1",
+    "system": "Linux",
+    "checks": 26,
+    "results": {
+      "T01": {
+        "kind": "git",
+        "observed": {
+          "distinct_indexes": 3,
+          "A_locked": 128,
+          "B_locked": 0
+        }
+      },
+      "T02": {
+        "kind": "git",
+        "observed": {
+          "distinct_commits": true,
+          "status": "",
+          "staged": [],
+          "since_base": [
+            "part.txt"
+          ]
+        }
+      },
+      "T03": {
+        "kind": "git",
+        "observed": {
+          "rename_detected": [
+            "display.txt"
+          ],
+          "expanded": [
+            "display.txt",
+            "rules.txt"
+          ]
+        }
+      },
+      "T04": {
+        "kind": "git",
+        "observed": {
+          "stale_update_exit": 128,
+          "intervening_commit_preserved": true
+        }
+      },
+      "T05": {
+        "kind": "old+git",
+        "observed": {
+          "old_batch": [
+            [
+              "X",
+              "go-1017"
+            ],
+            [
+              "Y",
+              "go-1017"
+            ]
+          ],
+          "git_merge_exit": 1,
+          "unmerged": true,
+          "prefix_conflict": true
+        }
+      },
+      "T06": {
+        "kind": "git",
+        "observed": {
+          "plain_status": "",
+          "including_ignored": "!! work.local"
+        }
+      },
+      "T07": {
+        "kind": "git+python",
+        "observed": {
+          "base": 0,
+          "candidate": 1,
+          "error": "ModuleNotFoundError"
+        }
+      },
+      "T08": {
+        "kind": "sqlite",
+        "observed": {
+          "deferred_upgrade": "SQLITE_BUSY_SNAPSHOT",
+          "stale_epoch_rows": 0
+        }
+      },
+      "T09": {
+        "kind": "sqlite",
+        "observed": {
+          "usable_after_with": true,
+          "passive_with_reader": [
+            0,
+            26,
+            1
+          ],
+          "passive_after_release": [
+            0,
+            26,
+            26
+          ]
+        }
+      },
+      "T10": {
+        "kind": "sqlite",
+        "observed": {
+          "main_file_only": "RUNNING",
+          "integrity": "ok",
+          "online_backup": "ACCEPTED",
+          "actual": "ACCEPTED"
+        }
+      },
+      "T11": {
+        "kind": "sqlite_model",
+        "observed": {
+          "stale_delete_by_id": 1,
+          "stale_delete_scoped": 0,
+          "owner_after_guard": "B"
+        }
+      },
+      "T12": {
+        "kind": "sqlite_model",
+        "observed": {
+          "events": "AABB",
+          "assemblies_queued": 1
+        }
+      },
+      "T13": {
+        "kind": "python",
+        "observed": {
+          "default_accepted": 5,
+          "strict_rejected": 5
+        }
+      },
+      "T14": {
+        "kind": "old",
+        "observed": {
+          "returned_events": 1,
+          "terminal_proven": false
+        }
+      },
+      "T15": {
+        "kind": "old+model",
+        "observed": {
+          "single_author_guard": true,
+          "all_writer_guard": false
+        }
+      },
+      "T16": {
+        "kind": "old+model",
+        "observed": {
+          "single_meter_helper": true,
+          "complete_input_guard": false,
+          "three_meter_decision": "BLOCK",
+          "rolling_remaining": 70
+        }
+      },
+      "T17": {
+        "kind": "bounded_model",
+        "observed": {
+          "valid_orders": 20,
+          "bad_if_id_only": 10,
+          "bad_with_generation": 0,
+          "example": "X1B2R"
+        }
+      },
+      "T18": {
+        "kind": "bounded_model",
+        "observed": {
+          "valid_orders": 6,
+          "bad_split": 4,
+          "bad_atomic": 0
+        }
+      },
+      "T19": {
+        "kind": "model",
+        "observed": {
+          "hold_parent_lock_deadlock": true,
+          "transferred_deadlock": false
+        }
+      },
+      "T20": {
+        "kind": "model",
+        "observed": {
+          "counterexamples": [
+            "CONFIRMED",
+            "UNRESOLVED",
+            "CONFIRMED",
+            "UNRESOLVED",
+            "NO_REPRO"
+          ]
+        }
+      },
+      "T21": {
+        "kind": "model",
+        "observed": {
+          "by_own_version": [
+            "A"
+          ],
+          "invalidate": [
+            "A",
+            "B",
+            "C"
+          ],
+          "keep": [
+            "D"
+          ]
+        }
+      },
+      "T22": {
+        "kind": "model",
+        "observed": {
+          "any_success": true,
+          "current_session_success": false
+        }
+      },
+      "T23": {
+        "kind": "model",
+        "observed": {
+          "global_stop": [],
+          "allowed_with_admission_tokens": [
+            "A",
+            "B"
+          ]
+        }
+      },
+      "T24": {
+        "kind": "sqlite_model",
+        "observed": {
+          "orders": 20,
+          "cut_points": 5,
+          "commit_sides": 2,
+          "passed": 200
+        }
+      },
+      "T25": {
+        "kind": "sqlite_model",
+        "observed": {
+          "accepted": 1,
+          "held": 7,
+          "repeated": "REPLAY",
+          "after": {
+            "rolling": 0,
+            "weekly": 0,
+            "monthly": 0
+          }
+        }
+      },
+      "T26": {
+        "kind": "sqlite_model",
+        "observed": {
+          "before": {
+            "rolling": 1,
+            "weekly": 1,
+            "monthly": 0
+          },
+          "after": {
+            "rolling": 1,
+            "weekly": 1,
+            "monthly": 0
+          },
+          "decision": "HOLD"
+        }
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "id": "F-GIT-01",
+      "domain": "git_windows",
+      "severity": "P0",
+      "source": "local_probe",
+      "affected_stages": [
+        "[03-A]",
+        "[04]",
+        "[06]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "同一工作树的索引锁冲突后，错误清理丢失未收件补丁",
+      "scenario": "作者、编辑器或控制器同时写同一个索引，或错误地复用了外部指定的索引路径。失败处理程序准备强制移除该工作树。",
+      "why_it_breaks_v4": "每树有独立的 HEAD 和默认索引。分支引用等仍可共享。把锁冲突理解成作者失败并销毁唯一副本会丢失结果。",
+      "blast_radius": "已消耗额度的有效代码彻底丢失，任务被误判为实现失败并触发无效重跑。",
+      "early_detection_signal": "记录资源类型、实际索引路径、目标引用和 attempt_id，核对收件摘要、作者存活状态与工作区清单。",
+      "mitigation": "每棵树只允许一个活跃 Git 写者。共享引用按目标引用协调。失败时冻结现场，核验已暂存、已提交、未跟踪和应保留的忽略项。未完成收件时禁止自动删除，不盲删锁文件。隔离资料按需保存，排除凭据。",
+      "fault_injection_test": "仅在临时仓库锁住 A 的独立索引。应只有 A 暂存失败，B 正常。再模拟未收件产物，确认回收器保留 A。T01、T06 仅验证 Git 行为。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "独立 worktree 不共用默认 index.lock。T01 将 A 的索引锁定后 B 暂存仍成功。真正的 P0 是失败后清理丢失未收件成果，不能据此把所有写操作串行化。",
+        "refs": [
+          "G1",
+          "G3"
+        ],
+        "probe_ids": [
+          "T01",
+          "T06"
+        ],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "多 Worktree 并发争抢 .git/index.lock 叠加激进自动清理导致代码永久丢失",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "early_detection_signal",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-02",
+      "domain": "git_windows",
+      "severity": "P0",
+      "source": "local_probe",
+      "affected_stages": [
+        "[04-P]",
+        "[06]",
+        "[07]"
+      ],
+      "design_review_relation": "extends_P0-2",
+      "title": "环境缺失与候选新增的错误导入产生相同异常",
+      "scenario": "调度器基于 Core SHA 创建干净 worktree 给 OpenCode 跑任务，但 worktree 只含 Git 追踪文件，缺少本地 .env、Python .venv 或 node_modules，单测一跑即报 ModuleNotFoundError 或配置缺失。",
+      "why_it_breaks_v4": "按异常名称归责，既可能烧掉作者重试次数，也可能把真正的回归永久送往环境修复。",
+      "blast_radius": "误升级、无效重试或错误放过新依赖。",
+      "early_detection_signal": "对照环境清单、依赖锁文件摘要、导入位置和相同条件下基线运行结果。",
+      "mitigation": "每个执行目录从受信模板和锁文件初始化，禁止复制真实密钥。分别检查环境自检、已知正常基线和候选。基线也失败时先查环境或既有问题，候选独有的异常先查差异。契约明确要求尚未实现的模块要单独标记。",
+      "fault_injection_test": "分别移除公共依赖和只在候选中加入错误导入。前者暂停归因，后者回查候选。T07 复现后者。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "导入异常也可能是候选新引入的依赖错误。不能一律免扣次数。",
+        "refs": [
+          "G1",
+          "A5"
+        ],
+        "probe_ids": [
+          "T07"
+        ],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "新建 Worktree 缺少被 .gitignore 忽略的依赖与配置（.env / .venv / node_modules）导致测试全挂",
+        "changed_fields": [
+          "source",
+          "title",
+          "why_it_breaks_v4",
+          "blast_radius",
+          "early_detection_signal",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-03",
+      "domain": "git_windows",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[06]",
+        "[07]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "Windows 文件共享冲突使工作树回收失败",
+      "scenario": "OpenCode 或测试命令派生的后台子进程（语言服务、node.exe、pytest 插件）退出缓慢，或 Windows Defender 正在扫描刚写入的小文件，调度器立即执行 git add / worktree remove 时报 PermissionError / EBUSY。",
+      "why_it_breaks_v4": "某些仍打开的句柄不允许删除共享。只读打开本身并不足以证明必然锁死。",
+      "blast_radius": "Worktree 残留堆积占满磁盘，或收尾报错导致已完成任务卡死在 RUNNING/INTEGRATING。",
+      "early_detection_signal": "Python 抛出 PermissionError (WinError 32 / WinError 5) 或 git 报 'failed to unlink / cannot remove directory'。",
+      "mitigation": "先回收归属明确的工作进程，核实产物已接收后才允许异步清理。对共享冲突做有界重试，失败保留现场并告警。不要默认添加安全扫描排除目录。",
+      "fault_injection_test": "Windows 临时目录对比允许与不允许删除共享的句柄，按实际错误分类。确认回收失败不撤销已接收结果。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "是否允许删除取决于共享模式等条件。撤掉默认关闭安全扫描的建议。",
+        "refs": [
+          "W1",
+          "W5"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "Windows 文件句柄未释放（WinError 32 / EPERM）与 Defender 实时扫描锁死目录操作",
+        "changed_fields": [
+          "source",
+          "title",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-04",
+      "domain": "git_windows",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[02]",
+        "[04-P]",
+        "[07]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "换行属性、大小写折叠与长路径配置不一致导致误判",
+      "scenario": "工作树属性或工具配置不同导致换行变动，大小写重命名或者深路径在某些 Windows 工具中不可表示。",
+      "why_it_breaks_v4": "V4.0 高度依赖精确写集比对，任何环境引起的假 diff 都会触发 scope_violation 误杀。",
+      "blast_radius": "无辜任务频繁因 scope_violation 被拒收，或 node_modules 检出直接失败。",
+      "early_detection_signal": "git diff --name-only 报出写集外文件，但 git diff -w 为空；或 git checkout 报 'Filename too long'。",
+      "mitigation": "从短根目录创建工作树，按仓库属性检出。保留原始路径及实际变更，在目标卷上探测大小写与长路径。对折叠后的重名以及不能表示的文件名阻断或重规划。不能凭 diff -w 为空就放行。",
+      "fault_injection_test": "构造 CRLF 切换文件、同目录大小写重命名文件与超长路径，验证调度器准确拦截违规重命名且不被纯换行漂移误杀。",
+      "audit": {
+        "origin": "original",
+        "disposition": "qualify",
+        "review_note": "长路径行为需要工具链共同支持。忽略空白可能漏掉 Python 缩进等语义改动。",
+        "refs": [
+          "G2",
+          "G5",
+          "W4"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "Windows CRLF 换行漂移、NTFS 大小写不敏感与 260 字符路径上限导致假越界和检出失败",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-05",
+      "domain": "git_windows",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[04]",
+        "[06]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "目标仓库的 Git Hooks（pre-commit / Husky）或全局 GPG 签名挂死自动化提交",
+      "scenario": "用户全局配置了 commit.gpgSign=true，或目标项目装了 Husky/pre-commit 自动格式化钩子；调度器执行 git commit 时弹出密码输入等待，或者钩子顺手格式化了写集之外的文件。",
+      "why_it_breaks_v4": "非交互提交通常无法处理交互签名。钩子可能改写已验收内容，--no-verify 也只作用于部分钩子。",
+      "blast_radius": "提交挂死直至超时，或候选补丁夹带意外格式化改动引发后续合并冲突。",
+      "early_detection_signal": "git commit 长时间无输出直至超时，或提交后的文件列表多出未改动文件。",
+      "mitigation": "先核对仓库政策。临时快照使用经许可的非交互流程，受保护提交保留强制钩子与签名。提交后重新校验树和范围，需交互时转人工。",
+      "fault_injection_test": "临时仓库使钩子改写额外文件或要求交互，验证超时有界且未将不同树当成已签核版本。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "不要对所有 Git 命令统一关闭钩子与签名。",
+        "refs": [
+          "G6"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "目标仓库的 Git Hooks（pre-commit / Husky）或全局 GPG 签名挂死自动化提交",
+        "changed_fields": [
+          "source",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-06",
+      "domain": "git_windows",
+      "severity": "P1",
+      "source": "local_probe",
+      "affected_stages": [
+        "[04-P]",
+        "[07]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "未追踪垃圾文件（Untracked Files）逃逸 git diff 范围检查",
+      "scenario": "OpenCode 调试时在 worktree 根目录新建了 temp_debug.py 或修改了未纳入 .gitignore 的临时产物，随后只 git add 了目标文件；若门禁仅检查 git diff --cached --name-only，未追踪文件可能被测试意外 import 并在合并时遗失。",
+      "why_it_breaks_v4": "导致“在 worktree 里靠未追踪辅助文件跑通了测试，合入候选分支后因为没提交这个文件直接 ImportError”的经典幽灵故障。",
+      "blast_radius": "本地门禁假绿，到 [08] Batch-Reduce 才突然炸裂，难以定位根因。",
+      "early_detection_signal": "git status --porcelain 存在 '??' 开头且不在允许写集中的文件。",
+      "mitigation": "使用明确的基线和候选树核对写集。单独审计未跟踪内容，并只允许清单内的必要生成物进入测试环境。全量终验用干净检出，隔离工作区和外部导入路径。",
+      "fault_injection_test": "让模拟作者在写集外新建 helper_tmp.py 并让主文件 import 它但不提交，验证 [07] 立刻拦截而非放行到 [08]。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "普通 status 也会遗漏忽略项。仅在干净的提交快照里终验。T06 未运行用户仓库的导入测试。",
+        "refs": [
+          "G2",
+          "G3"
+        ],
+        "probe_ids": [
+          "T02",
+          "T06"
+        ],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "未追踪垃圾文件（Untracked Files）逃逸 git diff 范围检查",
+        "changed_fields": [
+          "source",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-CLI-01",
+      "domain": "cli_runtime",
+      "severity": "P0",
+      "source": "documented_mechanism",
+      "affected_stages": [
+        "[03-A]",
+        "[06]"
+      ],
+      "design_review_relation": "extends_P1-5",
+      "title": "无头执行的权限请求没有明确响应路径",
+      "scenario": "运行触发尚未预先处理的权限，非交互客户端行为依赖版本、有效配置与策略。",
+      "why_it_breaks_v4": "只监控进程而不监控会话和权限结果，可能把等待、拒绝或模型推理混为一谈。",
+      "blast_radius": "Go 并发池被迅速占满锁死，吞吐归零。",
+      "early_detection_signal": "进程存活但 stdout/stderr 长时间无新 JSON 事件产出（空闲心跳超时），且 CPU 占用为 0%。",
+      "mitigation": "探测已安装版本的权限字段与实际拒绝行为。按任务最小授权，未知操作默认拒绝或转人工。若输入走 stdin，完整写入后再关闭。分开处理总时限、空闲告警和明确拒绝。",
+      "fault_injection_test": "在隔离样例中模拟等待、授权拒绝、长推理三类事件，结果应分别有界暂停、明确拒绝、继续观察。再用本机 CLI 做版本探测。",
+      "audit": {
+        "origin": "original",
+        "disposition": "version",
+        "review_note": "不同版本和客户端可能拒绝、请求确认或等待。静默只能作为可疑信号。",
+        "refs": [
+          "O1",
+          "O2",
+          "O3"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "OpenCode 无头模式触发交互式权限询问（ask）导致永久静默挂死",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-CLI-02",
+      "domain": "cli_runtime",
+      "severity": "P0",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[03-A]",
+        "[06]",
+        "[07]",
+        "[11]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "双管道阻塞与超时后仍有后台工作",
+      "scenario": "父进程只排空一个流，子进程在另一个流写满时阻塞。超时仅回收客户端，剩余工作仍可能写文件。",
+      "why_it_breaks_v4": "管道容量有限且由系统决定。进程树和服务会话的归属可能不同。",
+      "blast_radius": "随机挂死、僵尸进程泄漏、后续任务端口冲突和 worktree 删除失败。",
+      "early_detection_signal": "父进程在等退出，某一输出流未被持续消费，或客户端结束后会话仍在活动。",
+      "mitigation": "并发持续排空两流，保存有界日志，截断内容仍要消费余下字节。私有进程用 Job Object 管理并验证归属。共享服务按会话取消和核对，不能终止整台主机上的同名进程。",
+      "fault_injection_test": "运行一个同时往 stdout 和 stderr 各打印 2MB 数据并派生后台睡眠孙进程的脚本，验证无死锁且超时强杀后孙进程 PID 彻底消失。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "管道没有统一的 64 KB 断点。共享后台进程也不一定属于调用者的进程树。",
+        "refs": [
+          "W2",
+          "W5",
+          "P3",
+          "O1"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "Windows 64KB 管道缓冲区写满死锁与超时后孤儿进程树残留",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "early_detection_signal",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-CLI-03",
+      "domain": "cli_runtime",
+      "severity": "P0",
+      "source": "prototype_probe",
+      "affected_stages": [
+        "[01]",
+        "[03-A]",
+        "[04]",
+        "[06]",
+        "[10]"
+      ],
+      "design_review_relation": "extends_P1-5",
+      "title": "事件流截断、格式污染和成功条件不完整",
+      "scenario": "opencode run --format json 在版本升级提示、ANSI 颜色转义符、非 JSON 调试行混入 stdout，或模型受 max_tokens 限制输出半截 JSON，或在最终回复外包了 ```json ... ``` 围栏。",
+      "why_it_breaks_v4": "直接 json.loads(raw) 会直接抛 JSONDecodeError，哪怕代码其实已经写好且提交成功也会被误判失败。",
+      "blast_radius": "解析器脆性崩溃，高误报失败率与无效重跑。",
+      "early_detection_signal": "json.JSONDecodeError 出现在含 '\\x1b[' ANSI 码、非 '{' 开头行或截断字符串上。",
+      "mitigation": "分离 CLI 的 JSONL 事件、模型输出和控制器回执。按已固定版本校验会话、事件顺序、终止原因、进程结果和实际补丁。只忽略明确识别的展示噪声。未知、截断、相互矛盾或缺少完成证明的流转 UNKNOWN，不自动重派。",
+      "fault_injection_test": "对展示层已标识的噪声、未知行、截断、缺失或跨会话终态分别测试。仅第一类可在有完整成功证明时忽略。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "旧版 adapters.py 的 Go 解析函数接受单条开始事件。函数返回事件数组不等于生产系统会放行。",
+        "refs": [
+          "O2",
+          "P2"
+        ],
+        "probe_ids": [
+          "T14",
+          "T22"
+        ],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "CLI JSON 事件流污染、截断或包裹 Markdown 围栏导致解析崩溃",
+        "changed_fields": [
+          "source",
+          "title",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-CLI-04",
+      "domain": "cli_runtime",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[03-A]",
+        "[06]",
+        "[07]"
+      ],
+      "design_review_relation": "extends_P1-5",
+      "title": "命令行程序与控制器采用不同文本编码",
+      "scenario": "CLI、日志和仓库文件的声明编码不同，遇到中文或 emoji 时解码失败。",
+      "why_it_breaks_v4": "错误转码可能改变哈希、路径或业务数据。",
+      "blast_radius": "含中文的任务大面积异常中断或代码文件被写花。",
+      "early_detection_signal": "UnicodeDecodeError: 'gbk' codec can't decode byte ... 或 diff 中出现乱码字符。",
+      "mitigation": "协议层按约定严格读取 UTF-8，只有声明允许的输入才处理 BOM。保留原始字节摘要，展示日志可替换异常字符。源码尊重项目编码，禁止自动全仓转码。",
+      "fault_injection_test": "构造包含中文注释、数学符号和 emoji 的任务卡与报错日志，在 Windows 默认活动代码页下跑通全流程验证零乱码。",
+      "audit": {
+        "origin": "original",
+        "disposition": "qualify",
+        "review_note": "代码页由环境和程序决定。Python 环境变量不能约束其他运行时。",
+        "refs": [
+          "P3"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "Windows 默认 GBK（cp936）代码页引发中文注释/报错日志编码崩溃",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-CLI-05",
+      "domain": "cli_runtime",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[03-A]",
+        "[06]",
+        "[07]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "长参数超过 Windows 启动链上限或发生非预期参数解释",
+      "scenario": "任务卡带上范例代码、接口契约和失败日志后轻松超过 32,767 字符，若通过 argv 传参触发 WinError 206；或用 shell=True 拼接参数时，代码片段中的双引号、%、$、换行被 CMD/PowerShell 解释执行。",
+      "why_it_breaks_v4": "argv 容量有限，包装脚本和实际可执行文件的参数解释可能不同。",
+      "blast_radius": "参数丢失、启动失败或出现非预期命令解释。",
+      "early_detection_signal": "OSError: [WinError 206] 文件名或扩展名太长；或传递给模型的 prompt 被截断/丢失引号。",
+      "mitigation": "用受信任程序和固定参数模板，仅用经版本探测支持的输入方式传递长内容。输入文件按尝试隔离并核对摘要，避免 shell 拼接。核实 Windows 下实际入口类型。",
+      "fault_injection_test": "构造 64KB 含双引号、反引号、%PATH%、$(whoami) 的长 prompt，验证能无损送达且不触发任何 shell 展开。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "CreateProcessW 上限为含结尾空字符的 32767 个宽字符单位。中间启动器另有约束。",
+        "refs": [
+          "W3",
+          "P3",
+          "O2"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "Windows 命令行 32KB 上限与 Shell 元字符转义破坏 Prompt 或引发注入",
+        "changed_fields": [
+          "source",
+          "title",
+          "why_it_breaks_v4",
+          "blast_radius",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-DB-01",
+      "domain": "sqlite_state",
+      "severity": "P0",
+      "source": "local_probe",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[09]",
+        "Bypass"
+      ],
+      "design_review_relation": "extends_P0-1",
+      "title": "WAL 写竞争与过期读快照升级失败",
+      "scenario": "并发工作线程、orch submit 命令与旁路监控同时访问 SQLite；使用默认 DEFERRED 事务先读后写导致读写升级死锁；或进程崩溃后重启瞬间多个连接同时打开 DB 争抢 WAL 恢复锁。",
+      "why_it_breaks_v4": "单库同一时刻只有一个写事务。先读后写时快照可能过期。断电后的持久性还取决于同步设置。",
+      "blast_radius": "状态更新丢失、假性任务失败、重启恢复直接崩掉。",
+      "early_detection_signal": "sqlite3.OperationalError: database is locked / database table is locked。",
+      "mitigation": "初始化时配置本地 WAL 并校验。每个连接检查外键、超时与同步等级。读改写走短 BEGIN IMMEDIATE 加条件更新。过期快照先回滚再读取、重新判定；普通忙错误有界退避。需要断电持久性的关键收件事务评估 FULL，数据库事务内不运行外部命令。",
+      "fault_injection_test": "T08 由读者取快照后插入另一连接提交，再升级写事务，验证需重新判断。另做多进程压力测试，允许受控忙重试，拒绝漏记和重复扣减。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "旧读快照升级可能立即报 SQLITE_BUSY_SNAPSHOT，拉长超时不能刷新快照。",
+        "refs": [
+          "S1",
+          "S2"
+        ],
+        "probe_ids": [
+          "T08"
+        ],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "Windows SQLite WAL 并发写入触发 SQLITE_BUSY、升级死锁与崩后恢复踩踏",
+        "changed_fields": [
+          "source",
+          "title",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-DB-02",
+      "domain": "sqlite_state",
+      "severity": "P1",
+      "source": "local_probe",
+      "affected_stages": [
+        "[02]",
+        "Bypass"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "未结束的读快照阻碍 WAL 检查点推进",
+      "scenario": "监控查询持有未完成读取或读事务，在大量写入期间不能完成检查点。",
+      "why_it_breaks_v4": "读者仍需要旧快照，导致部分页面暂时无法回写。",
+      "blast_radius": ".db-wal 膨胀、写入延迟飙升甚至写失败。",
+      "early_detection_signal": "定时采集 checkpoint 的日志帧和已检查帧差值、持续时间与磁盘余量，同时核对活跃读事务。",
+      "mitigation": "及时读完、关闭游标并结束事务。需要关闭连接时显式 close 或使用 contextlib.closing。闲时观察 PASSIVE 的帧差和趋势。不要依赖文件立即缩小。",
+      "fault_injection_test": "保留一笔读事务，写入多笔后采集检查点数据，释放读者再重复。T09 对比两组结果。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "with conn 不负责关闭连接。WAL 文件可能复用，大小不等于积压。普通空闲连接不等于长读快照。",
+        "refs": [
+          "P1",
+          "S1",
+          "S4"
+        ],
+        "probe_ids": [
+          "T09"
+        ],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "长读事务或未关闭监控连接导致 SQLite WAL Checkpoint 饥饿",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "early_detection_signal",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-DB-03",
+      "domain": "sqlite_state",
+      "severity": "P0",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[02]",
+        "[04]",
+        "[06]",
+        "[08]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "SQLite 状态与 Git/进程真实世界之间的“双写分裂”（Crash Split-Brain）",
+      "scenario": "情况 A：SQLite 事务将任务标为 RUNNING 并申请了写租约，但还没来得及拉起 opencode 进程调度器就被 kill；情况 B：opencode 已经完成了提交写出了补丁，但在写回 SQLite 前断电。",
+      "why_it_breaks_v4": "数据库写入、进程启动、补丁落盘不能原子完成。中断可使本地记录与外部状态不一致。",
+      "blast_radius": "并发槽位和写租约被僵尸任务永久锁死，或重启重复消耗订阅额度。",
+      "early_detection_signal": "重启后任务处于 RUNNING 但对应 PID 不存在；或工作区已有对应 attempt_id 的有效产出但库里仍显示未完成。",
+      "mitigation": "启动前持久化执行意图和 attempt_id。用会话标识、启动时间、收件目录及补丁摘要对账。完整结果幂等补账，确认未启动才重新派发。启动结果未知就隔离并核查，不凭 PID 消失或无产物推定未计费。",
+      "fault_injection_test": "分别在启动前、启动后未记 PID、补丁落盘后中断。重启后应区分可重试、待核对、补账三个分支。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "在外部命令刚启动、PID 还未写入时，无法仅凭本地记录断言没有执行。涉及重复扣费或重复收件时按 P0。",
+        "refs": [
+          "A1"
+        ],
+        "probe_ids": [],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "SQLite 状态与 Git/进程真实世界之间的“双写分裂”（Crash Split-Brain）",
+        "changed_fields": [
+          "severity",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-BRG-01",
+      "domain": "hybrid_bridge",
+      "severity": "P0",
+      "source": "local_probe",
+      "affected_stages": [
+        "[01]",
+        "[03-B]",
+        "[04]",
+        "[10]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "非 CLI 交互模式下，用户或 Agent 在主仓库目录而非指定 Worktree 里直接修改代码",
+      "scenario": "调度器为 Astra 建好了 .orch/worktrees/B-e1 并生成交接单，但用户在 Codex 图形界面里默认打开的是主仓库目录，Astra 直接把代码写在了主分支工作区；随后用户运行 orch submit，worktree 里实际是空的。",
+      "why_it_breaks_v4": "交互式工具可能沿用上次打开的目录，主仓和目标工作树同时有变化也需要核对。",
+      "blast_radius": "主干工作区被直接改脏，后续所有 worktree 基线与合并全部错乱。",
+      "early_detection_signal": "目标树实际变更与交接清单不符，或主仓出现无法归因的新变更。",
+      "mitigation": "绑定仓库标识、工作树根路径、起点 SHA 与尝试代次。交接前记录主仓状态摘要。收件时比较指定基线到实际候选，对主仓异常差异仅告警和人工定位，不能推断所有权或自动回滚。",
+      "fault_injection_test": "故意把改动写在主仓库目录而 worktree 留空后执行 orch submit，验证调度器拦截提交并准确指出“改动落在了主仓库而非目标 worktree”。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "目标树无脏改动可能是已提交。T02 只测 Git 可见性。主仓原有改动应先留基线，不能自动清理或迁移。",
+        "refs": [
+          "G1"
+        ],
+        "probe_ids": [
+          "T02"
+        ],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P0",
+        "prior_title": "非 CLI 交互模式下，用户或 Agent 在主仓库目录而非指定 Worktree 里直接修改代码",
+        "changed_fields": [
+          "source",
+          "why_it_breaks_v4",
+          "early_detection_signal",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-BRG-02",
+      "domain": "hybrid_bridge",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[02]",
+        "[03-B]",
+        "[08]",
+        "[10]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "人工桥接长时停顿（数小时/隔夜）与自动超时、写租约及基线漂移的矛盾",
+      "scenario": "调度器发出了 Astra 或 Neon 交接单，但用户离开电脑 3 小时或第二天再处理；若沿用自动化 CLI 的 15 分钟超时，任务会被提前作废；若租约无限期有效，其他任务被长期锁死且隔夜后主干早已前进。",
+      "why_it_breaks_v4": "人工领取和机器执行的等待时间差异较大。",
+      "blast_radius": "有效结果过期或写租约长期不释放。",
+      "early_detection_signal": "Bridge 类型任务频繁报 expired，或隔夜提交时 base_sha 已落后主干。",
+      "mitigation": "领取前等待人工不占用算力，领取后按可续期的写租约处理。主干前进后对原尝试的净改动重新生成候选，复核受影响读集、范围、回归和审查。旧版本签核作废。过期尝试只能隔离取回，需新代次重新收件。",
+      "fault_injection_test": "模拟 Bridge 任务等待 4 小时且期间主干前进 1 个无关提交后再 submit，验证系统不误报超时、自动基于新主干重组候选并重新绑定最新 Base SHA。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "领取前不占写租约。领取后过期的作者不能直接提交到新代次。",
+        "refs": [
+          "A3",
+          "G4"
+        ],
+        "probe_ids": [],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "人工桥接长时停顿（数小时/隔夜）与自动超时、写租约及基线漂移的矛盾",
+        "changed_fields": [
+          "why_it_breaks_v4",
+          "blast_radius",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-BRG-03",
+      "domain": "hybrid_bridge",
+      "severity": "P1",
+      "source": "prototype_probe",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[09]"
+      ],
+      "design_review_relation": "extends_P1-2",
+      "title": "非 CLI 通道额度不可自动读取，导致 OpenCode 狂写完却发现审核池已撞墙",
+      "scenario": "OpenCode Go 额度充足且有 API 可读，但 Antigravity/Codex 桌面端无法被脚本自动读取剩余 5h/周额度；若调度器默认把未知额度当成“充足”，会放行 OpenCode 并行产出大量候选，最后全部堵死在 [10] Neon/Astra 审查门前。",
+      "why_it_breaks_v4": "违背“先预留审核额度再允许开工”的核心原则，且堆积的候选等额度恢复时往往已经基线过期。",
+      "blast_radius": "白消耗大量 Go 额度写出过时候选，最终还得返工重跑。",
+      "early_detection_signal": "WAIT_REVIEW_QUOTA 队列堆积超过阈值，而对应审核池配额读数缺失或陈旧。",
+      "mitigation": "按厂商、账户和窗口分别记录剩余、时间和有效期。必需窗口缺失时状态为 UNKNOWN。个人版默认暂缓新增需该池审核的批次，允许人工明确授权一次受限试跑，已有结果可以收件。不要把其他池的余量抵入。",
+      "fault_injection_test": "将 Neon 池配额设为 UNKNOWN 且已有 1 批待审候选时尝试派发新写任务，验证调度器暂停自动放行并输出清晰的额度确认提示。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "T16 是 Go 的三窗口示例。不可见的其他厂商额度要另行记录。不能用单个 5 小时百分比证明全部窗口充足。",
+        "refs": [
+          "O5"
+        ],
+        "probe_ids": [
+          "T16"
+        ],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "非 CLI 通道额度不可自动读取，导致 OpenCode 狂写完却发现审核池已撞墙",
+        "changed_fields": [
+          "source",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-BRG-04",
+      "domain": "hybrid_bridge",
+      "severity": "P1",
+      "source": "local_probe",
+      "affected_stages": [
+        "[01]",
+        "[04]",
+        "[10]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "人工复制粘贴 JSON 引入 BOM、Markdown 围栏、截断或张冠李戴贴错任务",
+      "scenario": "用户从桌面端复制 Neon/Astra 输出的 JSON 粘贴进结果文件时，不小心多带了前后说明文字、UTF-8 BOM、少贴最后一个 '}'，或者把 A 任务的 JSON 贴到了 B 任务的目录里。",
+      "why_it_breaks_v4": "复制错误、跨卡错贴及格式问题需保留修复机会。",
+      "blast_radius": "合法产出被误判作废，或错贴任务 JSON 导致串台污染。",
+      "early_detection_signal": "Schema 校验失败、attempt_id/task_id 不匹配、JSON 解析错误。",
+      "mitigation": "仅接受单个完整 JSON 对象，拒绝重复键和非有限数。校验 task_id、attempt_id、epoch、阶段及控制器登记的真实快照。解析失败允许修正文本，不能覆盖已有正式回执或重新获得写租约。",
+      "fault_injection_test": "分别提交带 BOM+围栏的合法 JSON、缺字段的 JSON、以及 task_id 串台的 JSON，验证第 1 个通过、后 2 个明确报错且任务仍停留在 WAITING_SUBMISSION 可重新提交。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "回显 ID 应为必填。BOM 与围栏兼容只对声明支持的文本入口生效。",
+        "refs": [
+          "P2",
+          "A1"
+        ],
+        "probe_ids": [
+          "T13"
+        ],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "人工复制粘贴 JSON 引入 BOM、Markdown 围栏、截断或张冠李戴贴错任务",
+        "changed_fields": [
+          "source",
+          "why_it_breaks_v4",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-01",
+      "domain": "agent_semantics",
+      "severity": "P0",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[03-A]",
+        "[06]",
+        "[07]",
+        "[10]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "实现只满足公开样例，未满足通用契约",
+      "scenario": "作者按样例返回固定结果或吞掉异常。测试文件没改，但真实输入无法正确处理。",
+      "why_it_breaks_v4": "测试文件内容未变只能证明测试完整性，不能证明覆盖范围或实现泛化。",
+      "blast_radius": "虚假高通过率，严重缺陷穿透本地门禁进入主干。",
+      "early_detection_signal": "本地可见单测全绿，但 [08] 黑盒隐藏测试（使用不同参数值/随机边界）或 [10] 异构审查一查即破。",
+      "mitigation": "验证未向作者公开的边界输入与性质，必要时使用变形测试。把新增宽泛异常捕获、可疑特判作为复核信号，结合契约裁决，不能仅靠模式匹配拒收。",
+      "fault_injection_test": "替换与示例等价的输入、改变无关字段、增加边界值。记录哪些错误可由隐藏用例复现，不要求静态检查必然检出。",
+      "audit": {
+        "origin": "original",
+        "disposition": "qualify",
+        "review_note": "材料未提供可核验证据证明某一模型的投机发生率。静态关键词只用于辅助复查。",
+        "refs": [
+          "A4"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "奖励黑客（Reward Hacking）：不改测试文件，但通过硬编码返回值或吞异常骗过单测",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-02",
+      "domain": "agent_semantics",
+      "severity": "P0",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[06]",
+        "[08]",
+        "[10]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "不同文件可干净合并，但上下游语义不一致",
+      "scenario": "DS 子卡 A 和子卡 B 修改完全不同的两个文件，Git 合并退出码 0、零冲突标记、各自单测全过；但 A 输出秒级时间戳而 B 按毫秒解析，或 A 抛 ValueError 而 B 只捕获 KeyError。",
+      "why_it_breaks_v4": "Git worktree 和写集互斥只能消灭“文件系统级冲突”，完全防不住“架构假设级冲突”。",
+      "blast_radius": "生产级隐蔽逻辑 Bug，单卡审查和文件冲突检测均看不出来。",
+      "early_detection_signal": "单卡测试全过，但 [08] 跨模块集成测试或 [10] 整包异构审查暴露端到端异常。",
+      "mitigation": "1) [01] 与 [04] 冻结契约必须明确单位、时区、空值真值表、异常类型（而不只是函数名）；2) [08] 必须运行端到端串联测试（至少覆盖生产方 -> 消费方真实数据流，禁止用 Mock 替代跨卡边界）；3) Astra+DS 组合改动强制由 Neon High 做整包而非逐卡审查。",
+      "fault_injection_test": "复用类似 demo.py 的跨模块语义分歧（A 返回秒级 int，B 按毫秒除 1000），验证两卡独立通过但 [08] 真实串联集成测试必拦。",
+      "audit": {
+        "origin": "original",
+        "disposition": "retain",
+        "review_note": "保留跨卡真实数据流测试。GitHub 仅提供集成队列的参考，不能证明任何特定语义测试能抓全错误。",
+        "refs": [
+          "A3"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "语义合并幻觉（Semantic Merge Illusion）：Git 零冲突且各自单测全绿，合起来静默出错",
+        "changed_fields": [
+          "source",
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-03",
+      "domain": "agent_semantics",
+      "severity": "P0",
+      "source": "model_check",
+      "affected_stages": [
+        "[01]",
+        "[04]",
+        "[08]",
+        "[11]"
+      ],
+      "design_review_relation": "extends_P0-4",
+      "title": "受保护测试的预期行为与冻结契约冲突",
+      "scenario": "Neon 在 [01] 写的黑盒隐藏测试导入路径拼错或误解了需求边界；或者 Astra 在 [04] 写给 DS 的单测断言本身与冻结契约矛盾。结果正确实现反复被测试拦下，怎么修都过不了。",
+      "why_it_breaks_v4": "因为规则严禁实现者修改测试文件，若测试本身有 Bug，实现者会陷入“为了过错测试而把正确代码改坏”或“反复失败触顶熔断”的两难死局。",
+      "blast_radius": "正确代码被永久阻断，甚至逼迫模型写出迎合错误断言的 Bug 代码。",
+      "early_detection_signal": "同一条测试连续失败且失败断言与冻结 invariants 语义矛盾，或作者报告 contract_conflict / test_dispute。",
+      "mitigation": "测试绑定验收编号、适用条件与预期结果。实现者可提交 test_dispute 后暂停该卡，核实断言与需求。修改验收集时提高版本，使依赖旧测试集的结论失效，并按变更影响重新验证。",
+      "fault_injection_test": "故意在隐藏测试里写入一条违背契约的错误断言，验证实现者提交 test_dispute 后系统立即转人工裁决而非无限重试或破坏代码。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "旧基线的预期失败并不能单独证明断言正确。T20 只推演归因规则。",
+        "refs": [
+          "A4"
+        ],
+        "probe_ids": [
+          "T20"
+        ],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P0",
+        "prior_title": "“裁判本身写错了”（Oracle Bug）：Neon 隐藏测试或 Astra 子单测存在错误断言导致死锁",
+        "changed_fields": [
+          "source",
+          "title",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-04",
+      "domain": "agent_semantics",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[07]",
+        "[08]",
+        "[11]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "不稳定测试（Flaky Tests）引发误判升级、错误回退与额度雪崩",
+      "scenario": "项目原有测试或模型新写测试依赖系统时间、无序集合遍历、随机种子或异步 sleep，偶然失败一次，调度器立即将其归类为实现缺陷，触发修复、升级 Astra High 诊断甚至打回重做。",
+      "why_it_breaks_v4": "自动化门禁假设“测试结果是确定性函数”，一旦引入随机性，状态机会做出完全错误的路由升级决策。",
+      "blast_radius": "正常代码反复返工，高价 Astra High / Neon 额度被无意义消耗。",
+      "early_detection_signal": "代码完全未变的情况下，同一 commit 连跑两次测试出现 1 过 1 挂。",
+      "mitigation": "首次不一致先记录为 UNSTABLE，固定种子、依赖、时间输入及资源隔离，比较基线与候选。只在候选复现时优先排查并发缺陷。必测项在归因未解决前保持阻断，限制诊断预算。",
+      "fault_injection_test": "对照基线本来不稳定及候选才出现的交替失败。两者都阻断，后者不得直接归咎于测试。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "同一 SHA 一过一挂也可能是真实竞态。不能把偶然通过当作放行条件。",
+        "refs": [],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "不稳定测试（Flaky Tests）引发误判升级、错误回退与额度雪崩",
+        "changed_fields": [
+          "source",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-05",
+      "domain": "agent_semantics",
+      "severity": "P1",
+      "source": "documented_mechanism",
+      "affected_stages": [
+        "[03-A]",
+        "[06]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "DS 在单次 CLI 会话内陷入“退化死循环”（Degeneration Loop）烧穿额度",
+      "scenario": "OpenCode 里的 1017 遇到陌生报错后，在单次 opencode run 内部反复尝试相同改法 25 轮（改一行 -> 跑失败 -> 改回去 -> 再跑），单次进程还没到总超时就已经烧光大量 token 额度。",
+      "why_it_breaks_v4": "调度器外部熔断只管“任务重派次数”，管不住单个 CLI 会话内部的工具调用空转。",
+      "blast_radius": "单卡耗时飙升至 20+ 分钟，严重拖垮关键路径并大量消耗 Go 额度。",
+      "early_detection_signal": "opencode JSON 事件流中连续出现多轮相似工具调用或相同错误堆栈，且无文件有效推进。",
+      "mitigation": "版本支持时设置 steps。另按需求累计时长、用量和工具调用，区分重试与新进展。错误指纹重复时先检查补丁和失败集合。触顶暂停、收件并对账，不能仅看最后一条总结。",
+      "fault_injection_test": "注入连续重复失败与修复中逐步减少的失败集合。前者按阈值暂停，后者允许在总预算内继续。续接后根预算不归零。",
+      "audit": {
+        "origin": "original",
+        "disposition": "version",
+        "review_note": "OpenCode 的模型步数、工具次数、累计用量是不同计数。新输入可能重置步数，根预算应保留。",
+        "refs": [
+          "O4"
+        ],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "DS 在单次 CLI 会话内陷入“退化死循环”（Degeneration Loop）烧穿额度",
+        "changed_fields": [
+          "source",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-06",
+      "domain": "agent_semantics",
+      "severity": "P0",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[04-P]",
+        "[07]",
+        "[08]",
+        "[11]"
+      ],
+      "design_review_relation": "extends_P0-4",
+      "title": "运行生成的测试、候选或反例时可能影响宿主环境",
+      "scenario": "候选代码、构建步骤、测试和反例都可能产生未预期的副作用。仅给反例加限制仍有缺口。",
+      "why_it_breaks_v4": "同用户执行时可能共享宿主目录、账号和网络。Windows Sandbox 的网络默认开启。",
+      "blast_radius": "宿主机文件被误删、CPU 跑满或本地凭据泄露。",
+      "early_detection_signal": "反例执行超时、试图访问敏感环境变量或修改候选快照以外的路径。",
+      "mitigation": "在一次性隔离环境验证，显式限制网络，不提供宿主凭据与可写宿主挂载。运行器限制资源，只导出受控报告。无法确认隔离时暂停自动执行，改走人工评估。",
+      "fault_injection_test": "用合成标记和空白测试环境核查网络策略、挂载清单、授权目录和时限。任一前提缺失应在执行前拒绝，不读取真实凭据。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "没有有效的运行隔离就不自动运行生成的代码。静态扫描、工作树、超时及清空环境均不能独自承担隔离。",
+        "refs": [
+          "W6",
+          "A5"
+        ],
+        "probe_ids": [],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "沙箱自动执行审查者生成的反例代码引发破坏或失控（死循环 / 越界写 / 联网）",
+        "changed_fields": [
+          "severity",
+          "affected_stages",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-QTA-01",
+      "domain": "quota_economics",
+      "severity": "P0",
+      "source": "prototype_probe",
+      "affected_stages": [
+        "[02]",
+        "[06]",
+        "[09]",
+        "Bypass"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "HTTP 限流、订阅窗口耗尽和数据缺失混为一谈",
+      "scenario": "遇到 429 时只读取一个窗口或按预置时间推算价格，将周限制当成短期拥塞。",
+      "why_it_breaks_v4": "429 表示请求频率受限，单独看它无法区分具体原因，重试可能加剧拥堵。",
+      "blast_radius": "轻则触发持续限流雪崩，重则池子明明有额度却被永久误暂停。",
+      "early_detection_signal": "采集实际响应类型、可用的 Retry-After、各窗口用量状态及采样时间。不要记录凭据。",
+      "mitigation": "有任一窗口明确受限时暂停新增调用。状态完整且允许时才考虑遵守 Retry-After、有界退避和降低并发。数据缺失或矛盾先核对。按供应商实际计量、当前模型与生效日期核算成本。",
+      "fault_injection_test": "注入短期窗口有余量而周窗口受限、完整窗口正常但 429、缺失状态三类输入，分别暂停、受控退避和待核对。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "用量示例中 percent 是已用比例。历史峰谷规则应带版本和有效期，不能从 429 或历史价格推断当前价格。",
+        "refs": [
+          "O5",
+          "H1"
+        ],
+        "probe_ids": [
+          "T16"
+        ],
+        "prior_source": "community_verified",
+        "prior_severity": "P0",
+        "prior_title": "429 临时拥塞与套餐耗尽混淆 + OpenCode Go 跨峰谷费率突变导致误暂停或重试风暴",
+        "changed_fields": [
+          "source",
+          "title",
+          "scenario",
+          "why_it_breaks_v4",
+          "early_detection_signal",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-QTA-02",
+      "domain": "quota_economics",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[01]",
+        "[03-B]",
+        "[05]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "动态展开的“负 ROI 陷阱”：小任务强行 DELEGATE/TEMPLATE 反而更慢更贵",
+      "scenario": "一个需求只剩 2 个各 20 行的简单函数，Astra 自己顺手写只需 1 分钟；但如果强走 DELEGATE，花在写 Stub、写 L2 JSON、人工交接、建 worktree、水合环境、DS 跑 2 路、合并回归、整包审查的总耗时和总消耗远超 Astra DIRECT。",
+      "why_it_breaks_v4": "用户的核心诉求是“省钱且顺手”，过度编排会在小中任务上产生明显的负收益，打击继续使用的意愿。",
+      "blast_radius": "省下的几毛钱 Go 额度远不够抵消人工交接等待与额外的审查消耗。",
+      "early_detection_signal": "同类任务中，拆分组耗时、交接次数或高价模型用量恶化。按任务配对，避免用代码行数直接断定收益。",
+      "mitigation": "默认小任务直做。抽取独立可验证的需求，与 DIRECT 按相同基线和验收集做配对试验。以无需人工改代码的可合并率和严重漏检优先，再比较三池各自用量、人工交接和端到端耗时。失败的运行也计入成本。",
+      "fault_injection_test": "提交一个仅有 1 个微小 10 行子任务的 DELEGATE 申请，验证策略层提示/驳回为 DIRECT 避免无效编排税。",
+      "audit": {
+        "origin": "original",
+        "disposition": "qualify",
+        "review_note": "原建议的 120 行、3 个文件没有校准样本。用成对历史任务先测量。",
+        "refs": [],
+        "probe_ids": [],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "动态展开的“负 ROI 陷阱”：小任务强行 DELEGATE/TEMPLATE 反而更慢更贵",
+        "changed_fields": [
+          "early_detection_signal",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-QTA-03",
+      "domain": "quota_economics",
+      "severity": "P1",
+      "source": "model_check",
+      "affected_stages": [
+        "[02]",
+        "[08]",
+        "[09]"
+      ],
+      "design_review_relation": "extends_P1-2",
+      "title": "写快审慢导致候选堆积，5 小时窗口恢复后主干漂移引发整批返工",
+      "scenario": "Go 池不停接新任务生成了 4 个候选分支，但 Neon 审核池的 5 小时窗口已满，所有候选在 [09] 干等 3 小时；期间主分支合入了其他改动，等审核额度恢复时这 4 个候选全部基线失效、合并冲突、推倒重做。",
+      "why_it_breaks_v4": "审核能力跟不上派发速率时，排队会增加候选过期风险。",
+      "blast_radius": "大面积基线失效返工，浪费多倍额度。",
+      "early_detection_signal": "WAIT_REVIEW_QUOTA 中的未消化候选数量持续增长且滞留时间 > 30 分钟。",
+      "mitigation": "以根交付单元为粒度在首派前原子占位，子卡、重试、反例修复复用这一名额。预算与并发仍要分别核对。满载只暂停新根需求。终态后释放一次，人工长期搁置单独说明退场和再入规则。",
+      "fault_injection_test": "上限为 2 时并发提交两个新根需求争抢最后一席，最多一个通过。随后让两张已占位的需求返修，验证不得放入新需求，也不能封死返修。",
+      "audit": {
+        "origin": "original",
+        "disposition": "correct",
+        "review_note": "只数待审状态会漏记在途写任务。若改成全局禁止写入，又可能阻塞修复。",
+        "refs": [
+          "A3"
+        ],
+        "probe_ids": [
+          "T18",
+          "T23"
+        ],
+        "prior_source": "architecture_deduction",
+        "prior_severity": "P1",
+        "prior_title": "写快审慢导致候选堆积，5 小时窗口恢复后主干漂移引发整批返工",
+        "changed_fields": [
+          "source",
+          "why_it_breaks_v4",
+          "mitigation",
+          "fault_injection_test"
+        ]
+      }
+    },
+    {
+      "id": "F-SEC-01",
+      "domain": "security_shared_state",
+      "severity": "P1",
+      "source": "architecture_deduction",
+      "affected_stages": [
+        "[02]",
+        "[06]",
+        "[07]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "并行任务争夺隐式共享外部资源（固定端口、本地测试库、系统临时目录固定文件名）",
+      "scenario": "并发任务使用同一固定端点、外部测试库或临时路径，单独运行时故障可能消失。",
+      "why_it_breaks_v4": "文件系统隔离 != 运行时环境隔离；很多测试隐式依赖全局命名空间。",
+      "blast_radius": "并发模式下出现无法稳定复现的随机失败，严重误导诊断。",
+      "early_detection_signal": "报错出现 Address already in use (WinError 10048) 或数据库表锁冲突，且单独串行重跑即通过。",
+      "mitigation": "隔离临时目录、测试库和缓存。服务直接申请系统分配的端口并报告实际端点，无法动态配置的资源按标识加互斥租约。租约不能约束调度器外的进程，绑定失败需要独立的环境错误分支。",
+      "fault_injection_test": "构造两个声明同一 resource='port:8000' 的并发就绪任务，验证调度器强制串行执行；再构造两个未声明冲突的任务，验证它们拿到的 TEMP 目录与 ORCH_PORT 互不相同。",
+      "audit": {
+        "origin": "original",
+        "disposition": "extend",
+        "review_note": "检查端口空闲后再启动存在竞争窗口。测试工具允许时，直接由实际监听端绑定动态端口并回传结果。",
+        "refs": [],
+        "probe_ids": [],
+        "prior_source": "community_verified",
+        "prior_severity": "P1",
+        "prior_title": "并行任务争夺隐式共享外部资源（固定端口、本地测试库、系统临时目录固定文件名）",
+        "changed_fields": [
+          "source",
+          "scenario",
+          "mitigation"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-07",
+      "domain": "git_windows",
+      "severity": "P0",
+      "affected_stages": [
+        "[04-P]",
+        "[07]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "作者提前提交后，暂存区为空会掩盖真实补丁",
+      "scenario": "交接期间作者已经创建 commit，收件端只看工作区状态和暂存区。",
+      "why_it_breaks_v4": "暂存区默认与当前 HEAD 比较，当前 HEAD 可能已经偏离派发起点。",
+      "blast_radius": "误报空产出、漏掉写集外变更或重复叫醒作者。",
+      "early_detection_signal": "工作树干净且 HEAD 不等于派发基线，或索引、工作区与提交内容不一致。",
+      "mitigation": "持久化派发起点和允许的起始树。收件时核对历史来源，将允许的未提交改动固化为唯一候选树，再比较起点树与候选树。验证、审查、交付都绑定这棵树。",
+      "fault_injection_test": "同一改动分别保持未暂存、已暂存和已提交，三种输入必须归一为相同树，额外越界文件均要被发现。",
+      "source": "local_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T02 证明已提交变更在干净状态和暂存区均不可见。",
+        "refs": [
+          "G2",
+          "G3"
+        ],
+        "probe_ids": [
+          "T02"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-08",
+      "domain": "git_windows",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[07]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "重命名只显示新名，删除源路径的动作被遗漏",
+      "scenario": "工作树将一个已有文件移动到新位置。范围检查只读取启用改名识别的 name-only 输出。",
+      "why_it_breaks_v4": "权限和目录风险同时适用于旧位置的删除和新位置的添加。",
+      "blast_radius": "错误降低风险，审查遗漏被移除的接口。",
+      "early_detection_signal": "启用和禁用改名识别后，报告中的路径集合不同。",
+      "mitigation": "对两个不可变树使用 git diff --no-renames --name-status -z，按 NUL 解析所有删除和新增项，另核实类型与模式。展示层可以再做重命名归并。",
+      "fault_injection_test": "移动 rules.txt 到 display.txt，仅允许新路径时应拒绝；允许两端时再按最高目录风险分派。",
+      "source": "local_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T03 在启用 -M 时只列新文件，关闭改名识别后列出两端。",
+        "refs": [
+          "G2"
+        ],
+        "probe_ids": [
+          "T03"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-09",
+      "domain": "git_windows",
+      "severity": "P1",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[08]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "写集没有同名项，文件与目录仍可能互斥",
+      "scenario": "A 计划创建 profile 文件，B 计划创建 profile/settings.py。",
+      "why_it_breaks_v4": "旧原型只检查集合交集。两条路径不能同时存在于同一树。",
+      "blast_radius": "两路浪费额度，集成阶段才暴露结构冲突。",
+      "early_detection_signal": "一个文件路径是另一路径的完整目录前缀。",
+      "mitigation": "按路径组件核对祖先关系、节点类型和目标文件系统约束。对不相容的最终形态要求重规划，单纯串行也无法同时保留。",
+      "fault_injection_test": "从同一基线创建两棵树并提交上述路径，验证预检拒绝。profile 与 profiles/a 不得误报。",
+      "source": "prototype_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "旧 routing.batch 同时派出两卡，实际 Git 合并退出 1，存在未合并条目。",
+        "refs": [
+          "G2"
+        ],
+        "probe_ids": [
+          "T05"
+        ]
+      }
+    },
+    {
+      "id": "F-GIT-10",
+      "domain": "git_windows",
+      "severity": "P0",
+      "affected_stages": [
+        "[08]",
+        "[12]"
+      ],
+      "design_review_relation": "extends_P0-4",
+      "title": "签核检查与交付之间主干再次前进",
+      "scenario": "验证时目标基线为 B0，交付前一瞬间外部操作将它推进到 B1。",
+      "why_it_breaks_v4": "重新读取并比较后再写依旧有时间间隙。哈希本身不会锁住分支。",
+      "blast_radius": "过期候选被当作当前可合并版本，若错误地无条件更新引用还会丢掉新提交。",
+      "early_detection_signal": "交付时的目标引用与签核记录中的基线不同。",
+      "mitigation": "只交候选时附上 required_base 与 candidate_sha，由实际合入方验证。自动更新时使用支持预期旧值的原子引用更新或平台合并队列，失败重新组装验证。不要自动改动用户当前分支。",
+      "fault_injection_test": "在验证和交付之间推进专用测试引用，旧基线更新必须失败，B1 仍可达。",
+      "source": "local_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T04 操作临时测试引用，不代表远程平台已实现同一保护。",
+        "refs": [
+          "G4",
+          "A3"
+        ],
+        "probe_ids": [
+          "T04"
+        ]
+      }
+    },
+    {
+      "id": "F-CLI-06",
+      "domain": "cli_runtime",
+      "severity": "P0",
+      "affected_stages": [
+        "[03-A]",
+        "[06]",
+        "[07]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "客户端已退出，服务端任务仍可能活跃",
+      "scenario": "使用共享后台服务时，超时处理只观察 CLI 的 PID。服务可能仍持有该会话或相关工具。",
+      "why_it_breaks_v4": "作业对象管理的是实际归属的进程。共享服务的生命周期与本次调用未必相同。",
+      "blast_radius": "旧写者继续产生副作用，重派后出现双写或重复消耗。全局停止服务还会影响其他任务。",
+      "early_detection_signal": "PID 消失但会话状态非终态，工作目录仍有变化或缺少明确完成回执。",
+      "mitigation": "启动时探测版本和服务模式。支持时使用私有服务，另核实配置和会话隔离。共享模式按会话取消并等待确认。未确认就标 UNKNOWN，隔离工作区，保留未结算额度，不凭 PID 自动重派。",
+      "fault_injection_test": "先用假服务模拟客户端断开但服务延迟收尾，再测试本机版本。A 断开时 B 不受干扰，A 未确认前不得复用同一工作区。",
+      "source": "documented_mechanism",
+      "audit": {
+        "origin": "addition",
+        "disposition": "version",
+        "review_note": "官方说明默认共享后台与私有模式。断开后的具体行为需按用户安装版本实测。",
+        "refs": [
+          "O1",
+          "O2",
+          "W5"
+        ],
+        "probe_ids": []
+      }
+    },
+    {
+      "id": "F-CLI-07",
+      "domain": "cli_runtime",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[06]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "调度深度已到二级，运行器仍可另起子会话",
+      "scenario": "DS 子卡不返回任何分发 JSON，但所用 Agent 配置允许子代理工具。",
+      "why_it_breaks_v4": "数据库只数调度器派出的子卡，后台子会话可能独立取得权限和模型资源。",
+      "blast_radius": "超出深度、并发和预算限制，审查也无法还原所有作者。",
+      "early_detection_signal": "实际子会话或执行身份多于批准的派单记录。",
+      "mitigation": "对叶子执行器显式禁止子代理派发和未经批准的二次执行路径。按实际版本核对最终生效配置和插件。核实不了时停用自动并发，进程级隔离单独落实。",
+      "fault_injection_test": "在无外部调用的测试配置中模拟一条子代理请求。预期在执行前被拒绝，子会话数为零，审计有记录。",
+      "source": "documented_mechanism",
+      "audit": {
+        "origin": "addition",
+        "disposition": "version",
+        "review_note": "OpenCode 权限字段因版本而异，子代理按自身配置运行。未检查用户机器的实际权限。",
+        "refs": [
+          "O3",
+          "O4"
+        ],
+        "probe_ids": []
+      }
+    },
+    {
+      "id": "F-CLI-08",
+      "domain": "cli_runtime",
+      "severity": "P0",
+      "affected_stages": [
+        "[03-A]",
+        "[06]",
+        "[10]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "事件流出现成功记录，但它属于另一次执行",
+      "scenario": "重连或日志合流时 A 只有开始事件，B 的完成记录在后面到达。",
+      "why_it_breaks_v4": "语法正确、终结事件存在仍不足以证明 A 完成。",
+      "blast_radius": "错误收件或错误放行审核。",
+      "early_detection_signal": "终结事件与活跃尝试的会话、阶段或调用序号不匹配。",
+      "mitigation": "按尝试单独记录流。固定版本的适配器校验预期会话、调用边界与结果。不能确定归属、终结后再出错或同次结果冲突时转 UNKNOWN。缺少标识时只接受隔离的可证明单次执行。",
+      "fault_injection_test": "合成 A 开始和 B 成功，A 必须保持待核对。增加 A 正确终态作对照，并验证后续尾部错误不会被忽略。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T22 使用抽象事件，不宣称这是 OpenCode 的实际事件名。",
+        "refs": [
+          "O2"
+        ],
+        "probe_ids": [
+          "T22"
+        ]
+      }
+    },
+    {
+      "id": "F-DB-04",
+      "domain": "sqlite_state",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[08]",
+        "[09]",
+        "[12]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "只备份 SQLite 主文件，恢复后可能回到已接收之前",
+      "scenario": "最后一次收件事务已提交到 WAL，但尚未检查点。此时仅复制主文件。",
+      "why_it_breaks_v4": "主库文件结构完整不表示它包含最新提交。Git 中的补丁可能已经存在。",
+      "blast_radius": "恢复后重复执行、重复扣账或丢失签核状态。",
+      "early_detection_signal": "恢复副本与收据序号、尝试目录和候选清单不一致，即使 integrity_check 返回 ok。",
+      "mitigation": "使用在线备份接口。备份清单同时记录一致的收件序号、候选对象和证据摘要。恢复后先在只读模式对账，无法证明状态时停发。不能认为单库备份覆盖外部系统。",
+      "fault_injection_test": "设置已知检查点，随后提交 ACCEPTED，比较主文件副本、在线备份与活库状态，再测试恢复后能否阻止重复派单。",
+      "source": "local_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T10 在静止的临时库中观察到 RUNNING、ACCEPTED、ACCEPTED。未做断电实验。",
+        "refs": [
+          "S1",
+          "S3"
+        ],
+        "probe_ids": [
+          "T10"
+        ]
+      }
+    },
+    {
+      "id": "F-DB-05",
+      "domain": "sqlite_state",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[06]",
+        "[09]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "旧尝试的清理动作释放了新尝试持有的租约",
+      "scenario": "A 到期后资源交给 B，A 的延迟清理按资源名删除当前记录。",
+      "why_it_breaks_v4": "只在提交补丁时检查 epoch 仍会让心跳、释放、扣账等旧副作用生效。",
+      "blast_radius": "第三个写者获得正在使用的资源，或新预约被意外释放。",
+      "early_detection_signal": "释放请求的所有者、资源代次或 attempt_id 与现有记录不一致。",
+      "mitigation": "资源重授时递增不可回退的代次。续期、释放、收件及退款都带所有者、尝试和代次谓词。更新零行即登记迟到，不触发下一步。工作目录也要按代次隔离。",
+      "fault_injection_test": "先把资源授予 B，再重放 A 的清理和心跳。B 的租约保持不变，旧请求影响零行。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T11 在临时 SQLite 表中比较裸删除与带条件删除。该实验不证明外部写者已停止。",
+        "refs": [
+          "S2",
+          "A1"
+        ],
+        "probe_ids": [
+          "T11"
+        ]
+      }
+    },
+    {
+      "id": "F-DB-06",
+      "domain": "sqlite_state",
+      "severity": "P1",
+      "affected_stages": [
+        "[02]",
+        "[09]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "特定旧版 SQLite 存在罕见的 WAL 重置竞态",
+      "scenario": "多连接并发写入或执行检查点时，处于上游缺陷影响范围的运行库在特定时序下可能损坏数据库。",
+      "why_it_breaks_v4": "超时和事务重试无法修复这个库级问题。Python 版本也不能替代 SQLite 运行库版本。",
+      "blast_radius": "低概率但恢复代价高，需在多连接上线前核实。",
+      "early_detection_signal": "检查每个写入或执行检查点的程序实际链接的运行库、发行版补丁及 WAL 模式。",
+      "mitigation": "核实 3.51.3 及以上或已含修复的版本，例如 3.50.7、3.44.6。未知时先升级或保持单连接执行写与检查点，做好备份恢复演练。",
+      "fault_injection_test": "用未修复、官方回移修复、发行版已修复及未知构建四组元数据验证预检。不要用跑几轮无报错来证明旧运行库安全。",
+      "source": "documented_mechanism",
+      "audit": {
+        "origin": "addition",
+        "disposition": "documented",
+        "review_note": "SQLite 官方 WAL 第 11 节说明了触发条件。本次运行库为 3.53.1，未复现该缺陷。",
+        "refs": [
+          "S1"
+        ],
+        "probe_ids": []
+      }
+    },
+    {
+      "id": "F-BRG-05",
+      "domain": "hybrid_bridge",
+      "severity": "P0",
+      "affected_stages": [
+        "[01]",
+        "[04]",
+        "[10]",
+        "[12]"
+      ],
+      "design_review_relation": "extends_P0-3",
+      "title": "重复字段与非有限数字在 Schema 校验前丢失语义",
+      "scenario": "交接 JSON 有重复的风险、标识或裁定字段。默认 Python 解析器保留最后一个值，也能接受部分非标准数值。",
+      "why_it_breaks_v4": "先解析再做结构校验时，重复键证据已经丢失。极大指数也可能产生无穷大。",
+      "blast_radius": "不同接收端解释不一致，导致审批或摘要与发件意图不一致。",
+      "early_detection_signal": "输入含任意层次重复对象键、非有限数字或超出协议上限的数值。",
+      "mitigation": "在所有入口统一拒绝重复键和非有限数，约束载荷大小、嵌套与字段范围，再校验结构、身份及摘要。解析失败只要求修正交接文本。",
+      "fault_injection_test": "测试顶层与嵌套重复键、NaN、Infinity 和 1e999，再用合法对象对照。",
+      "source": "local_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T13 的 5 个样例均被默认解析器接受且被严格解析拒绝。未对接真实 Schema。",
+        "refs": [
+          "P2"
+        ],
+        "probe_ids": [
+          "T13"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-07",
+      "domain": "agent_semantics",
+      "severity": "P0",
+      "affected_stages": [
+        "[04]",
+        "[06]",
+        "[10]",
+        "[12]"
+      ],
+      "design_review_relation": "extends_P0-4",
+      "title": "组合交付只排除一个作者会话，第二个作者可能给自己签核",
+      "scenario": "同一交付由多个会话写过代码。审核接口只接受一个 author_session。",
+      "why_it_breaks_v4": "不同角色名和一个全新标识不能单独证明审核身份与整条写作历史隔离。",
+      "blast_radius": "组合包自审，独立复核要求落空。",
+      "early_detection_signal": "投票者属于任一贡献会话，或控制器缺少可信的会话来源记录。",
+      "mitigation": "从已收件补丁、骨架与修复记录形成作者会话全集，禁止任一作者会话投票。按组合风险核对所需角色与来源。交互通道不能证明身份时标为人工声明，不能自动计作已验证的独立复核。",
+      "fault_injection_test": "用三个角色提供结构完整的同摘要签核，但把第二名作者会话放入复核位。必须拒绝，改用可信新会话才重评。",
+      "source": "prototype_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T15 实测旧 eligible 只能排除传入的单作者。额外的集合判断是对照规则。",
+        "refs": [],
+        "probe_ids": [
+          "T15"
+        ]
+      }
+    },
+    {
+      "id": "F-AGT-08",
+      "domain": "agent_semantics",
+      "severity": "P0",
+      "affected_stages": [
+        "[08]",
+        "[10]",
+        "[11]"
+      ],
+      "design_review_relation": "extends_P0-4",
+      "title": "反例在候选上失败，可能是既有问题或测试环境故障",
+      "scenario": "审查者给出的复现用例在原基线与候选上都失败，或在导入阶段已经报错。",
+      "why_it_breaks_v4": "回归、未实现的新需求和运行器故障需要不同的证据。同一失败在两边出现也不能自动免责。",
+      "blast_radius": "无效返工，或真正未满足的新增要求被当作既有缺陷略过。",
+      "early_detection_signal": "缺少对应验收编号、预期语义、失败断言或可比的基线结果。",
+      "mitigation": "先核对契约与失败位置。保持原行为的回归需基线通过且候选失败。明确新增行为可在基线和候选上都因同一约定断言失败。运行器失败、断言待裁定时保留未决，不能自动通过或扣作者次数。",
+      "fault_injection_test": "按保持行为、新增行为、环境失败和不可复现分组，构造基线与候选的五种结果组合，断言路由。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T20 验证显式分类表，语义正确性仍需独立确认。",
+        "refs": [
+          "A4"
+        ],
+        "probe_ids": [
+          "T20"
+        ]
+      }
+    },
+    {
+      "id": "F-QTA-04",
+      "domain": "quota_economics",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[09]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "缺失窗口或把已用百分比当作剩余，导致额度误放行",
+      "scenario": "适配器只传已取到的 5 小时窗口，或者直接用 percent 当余量。",
+      "why_it_breaks_v4": "旧 can_reserve 只判断传入的每一行。合法的一行不能证明三个窗口齐全。",
+      "blast_radius": "周限额已满仍派发，候选积压。错误方向还会提前停止可用的池。",
+      "early_detection_signal": "期望窗口集合与实际不符、存在重复、数据过期、状态矛盾或单位方向未声明。",
+      "mitigation": "按提供商、账号和套餐定义必需窗口，Go 校验 rolling、weekly、monthly。percent 表示已用。先判受限状态，缺失过期按未知暂停，再按各窗单位预估。显示整数不能支持精确扣减，预留误差。",
+      "fault_injection_test": "只提供一个正常窗应暂缓。官方示例的短窗已用 30%、周窗受限、月窗已用 50% 应暂停。三个正常窗口才进入预算检查。",
+      "source": "prototype_probe",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T16 运行旧函数及示例规则，未获取真实账号数据。",
+        "refs": [
+          "O5"
+        ],
+        "probe_ids": [
+          "T16"
+        ]
+      }
+    },
+    {
+      "id": "F-QTA-05",
+      "domain": "quota_economics",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[05]",
+        "[09]"
+      ],
+      "design_review_relation": "extends_P1-2",
+      "title": "同时检查余量后各自登记，两个任务占用同一份剩余审核能力",
+      "scenario": "容量 2 已占 1，两次申请都先读取余量，再分别登记。也可能出现两个不同窗口只成功预约了其中一个。",
+      "why_it_breaks_v4": "先查再写的间隔允许两个决定建立在同一旧快照。单条插入原子并不足够。",
+      "blast_radius": "在途数量超限、硬预约缺口或部分扣减。",
+      "early_detection_signal": "同一池同一窗口的累计锁定超过策略上限，或一项申请只留下部分预约。",
+      "mitigation": "在短事务内重读、核对全部必需窗口并登记所有占位，任何失败整笔回滚。以交付 ID、候选代次、阶段和窗口身份去重，转换软硬预约时不得双扣。实际供应商余量另行对账。",
+      "fault_injection_test": "两个申请争一个名额，分别枚举检查与写入顺序。加入第二个窗口不可用的对照，要求首窗无变化。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T18 枚举 6 种顺序，分开检查与登记有 4 种超限。T25 的 8 线程竞争仅 1 个获批，T26 第三窗口不足时前两窗完整回滚。均为参考模型。",
+        "refs": [
+          "S2"
+        ],
+        "probe_ids": [
+          "T18",
+          "T25",
+          "T26"
+        ]
+      }
+    },
+    {
+      "id": "F-QTA-06",
+      "domain": "quota_economics",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[03-A]",
+        "[06]",
+        "[09]"
+      ],
+      "design_review_relation": "new_blind_spot",
+      "title": "额度用尽后服务端可能直接使用付费余额",
+      "scenario": "Go 工作区打开 Use balance 且有余额，套餐触顶后请求仍可能成功。",
+      "why_it_breaks_v4": "本地未主动切换 API，不能证明供应商未使用额外余额。等待 429 无法覆盖这种情况。",
+      "blast_radius": "突破仅用订阅的成本约束，产生未经预算的费用。",
+      "early_detection_signal": "余额回退为开启或未知，额度临界时仍有成功调用，归属账单未核对。",
+      "mitigation": "严格订阅模式在启用自动运行前核实工作区的余额回退设置。开启或无法确认则暂停自动派单，请用户核实，不自行改账单设置。结合实际计量做事后核对。",
+      "fault_injection_test": "仅注入模拟设置开启、关闭、未知和模拟套餐用尽仍成功的结果。严格模式不能以请求成功推断未付费，无需真实耗尽额度。",
+      "source": "documented_mechanism",
+      "audit": {
+        "origin": "addition",
+        "disposition": "documented",
+        "review_note": "有条件的官方行为，未读取或变更用户的付费设置。",
+        "refs": [
+          "O5"
+        ],
+        "probe_ids": []
+      }
+    },
+    {
+      "id": "F-QTA-07",
+      "domain": "quota_economics",
+      "severity": "P1",
+      "affected_stages": [
+        "[02]",
+        "[07]",
+        "[09]",
+        "[11]"
+      ],
+      "design_review_relation": "extends_P1-2",
+      "title": "在途已满时一刀切暂停写入，已接收需求也无法修复",
+      "scenario": "把待审上限推广到完整生命周期后，两个已占名额的候选都需要返修，新写入一律阻断。",
+      "why_it_breaks_v4": "唯一能腾出位置的动作也需要写权限。若返修时直接释放名额，又可能持续引入新需求。",
+      "blast_radius": "候选长期停留在等待修复状态。",
+      "early_detection_signal": "在途已满，全部在等返修，执行槽却空闲。",
+      "mitigation": "区分根需求准入、计算槽、写租约和真实额度。已有根需求返修复用名额，但仍检查资源、预算和重试上限。暂停只针对新需求。",
+      "fault_injection_test": "A、B 持有在途名额并各需返修。允许它们按可用槽继续，C 暂停。A 终止释放后才允许 C。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T23 模拟的是扩大统计范围后可能引入的副作用，不是现有实现的运行记录。",
+        "refs": [],
+        "probe_ids": [
+          "T23"
+        ]
+      }
+    },
+    {
+      "id": "F-ORC-01",
+      "domain": "orchestration",
+      "severity": "P0",
+      "affected_stages": [
+        "[05]",
+        "[06]",
+        "[07]",
+        "[08]"
+      ],
+      "design_review_relation": "extends_P0-1",
+      "title": "子卡 ID 齐全，但其中一张是上一次尝试的补丁",
+      "scenario": "A1 到期重派 A2，A1 在 B 完成前后返回。父任务只收集 A、B 的任务 ID。",
+      "why_it_breaks_v4": "消息去重和当前尝试校验是两个独立条件。只校验 ID 集合甚至只组装一次仍可能组错。",
+      "blast_radius": "旧补丁参与候选，真正的 A2 被遗漏。",
+      "early_detection_signal": "父卡登记的基线、Core、计划或尝试版本和已收件清单不一致。",
+      "mitigation": "展开时登记预期成员和各自版本。重派与失效处理要原子更新，成员收件先比对当前版本，再按 ID 去重。收齐后用条件更新选出唯一组装者并登记候选清单，发布前再次比对清单。",
+      "fault_injection_test": "重派后交错送达 A1、A2、B 和 B 的重复记录。所有合法顺序都必须恰好组装 A2 与 B 一次。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T17 的 20 种受约束顺序中，按 ID 汇合有 10 种选错，校验版本后为 0。T12 验证重复事件去重。T24 在独立 SQL 模型做了 200 组断开连接与即时重放，全部只产生当前版本的一份组装请求和一条本地预约。",
+        "refs": [
+          "A1",
+          "A2"
+        ],
+        "probe_ids": [
+          "T12",
+          "T17",
+          "T24"
+        ]
+      }
+    },
+    {
+      "id": "F-ORC-02",
+      "domain": "orchestration",
+      "severity": "P1",
+      "affected_stages": [
+        "[02]",
+        "[04]",
+        "[05]",
+        "[06]"
+      ],
+      "design_review_relation": "extends_P0-1",
+      "title": "父任务挂起释放计算槽，却仍独占子任务需要的写租约",
+      "scenario": "父卡先取得完整写集，展开后等子卡，子卡必须取得该写集的子集。",
+      "why_it_breaks_v4": "任务依赖图无环，等待资源的图仍可成环。释放 Codex 槽不代表文件已可写。",
+      "blast_radius": "两路 DS 空闲但整组永远不进入执行。",
+      "early_detection_signal": "父卡处于 WAIT_CHILDREN，所有子卡阻塞于该父卡的排他资源。",
+      "mitigation": "批准时同一事务把可委派的写权转给子卡，保留对外排他和核心冻结。首版不支持部分批准。资源不足时整组回滚，父任务续写前重新检查租约。",
+      "fault_injection_test": "父卡持有 x，子卡只写 x。确认外部任务仍无法取得 x，子卡能开始，父卡被禁止同时写。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T19 仅验证两节点等待图有环及移交后无环，没有测试完整租约实现。",
+        "refs": [],
+        "probe_ids": [
+          "T19"
+        ]
+      }
+    },
+    {
+      "id": "F-ORC-03",
+      "domain": "orchestration",
+      "severity": "P0",
+      "affected_stages": [
+        "[02]",
+        "[07]",
+        "[08]",
+        "[12]"
+      ],
+      "design_review_relation": "extends_P0-1",
+      "title": "上游重做后，下游仍持有本地通过标记",
+      "scenario": "A 的补丁或接口被替换，B 依据 A 生成，C 又读取 B。B 和 C 自己的尝试号均没有改变。",
+      "why_it_breaks_v4": "只对 A 增加 epoch 不会自动使 B、C 的旧证据失效。",
+      "blast_radius": "旧接口、旧生成物和过期签核混入新候选。",
+      "early_detection_signal": "任务记录的依赖输入摘要与当前上游产物清单不一致。",
+      "mitigation": "保存依赖产物摘要、契约和测试版本。上游更改后，沿反向依赖图撤销下游旧通过标记及整包签核。先复用现有补丁并重验，确需更改才重派模型。依赖信息不足时扩大回归范围。",
+      "fault_injection_test": "A→B→C，D 独立。替换 A 时应重验 A、B、C，保留 D 的局部结果，整包仍需重新签核。",
+      "source": "model_check",
+      "audit": {
+        "origin": "addition",
+        "disposition": "extend",
+        "review_note": "T21 验证最小依赖闭包，不代替真实代码依赖分析。",
+        "refs": [],
+        "probe_ids": [
+          "T21"
+        ]
+      }
+    }
+  ]
+}

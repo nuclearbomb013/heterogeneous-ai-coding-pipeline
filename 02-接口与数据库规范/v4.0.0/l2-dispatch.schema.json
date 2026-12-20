@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4/l2-dispatch.schema.json",
+  "title": "L2Dispatch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "parent_task_id",
+    "strategy",
+    "commit_sha",
+    "changed_files",
+    "contract_conflict"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.0" },
+    "parent_task_id": { "type": "string" },
+    "strategy": { "enum": ["DIRECT", "DELEGATE", "TEMPLATE"] },
+    "commit_sha": {
+      "type": "string",
+      "description": "DIRECT 时为最终候选 SHA；DELEGATE/TEMPLATE 时为不可变 Core SHA",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "changed_files": { "type": "array", "items": { "type": "string" } },
+    "contract_conflict": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["location", "reason", "proposed_contract"],
+      "properties": {
+        "location": { "type": "string" },
+        "reason": { "type": "string" },
+        "proposed_contract": { "type": "string" }
+      }
+    },
+    "scope_extension_request": {
+      "type": "array",
+      "description": "同模块低风险写集动态追加申请，由调度器决定是否授权",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason"],
+        "properties": {
+          "path": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "frozen_core_files": {
+      "type": "array",
+      "description": "DELEGATE/TEMPLATE 时声明不可被子任务修改的核心文件（含公共注册表与测试文件）",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "template_exemplar_path": {
+      "type": ["string", "null"],
+      "description": "TEMPLATE 模式下的标准范例文件路径"
+    },
+    "subtasks": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "仅当 strategy 为 DELEGATE 或 TEMPLATE 时非空；每个子任务固定 depth=2 且禁止再拆单",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subtask_id",
+          "title",
+          "assignee",
+          "reads",
+          "writes",
+          "resources",
+          "stub_prewired",
+          "test_command_id",
+          "locked_test_files",
+          "instructions"
+        ],
+        "properties": {
+          "subtask_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]{0,15}\\.[1-6]$" },
+          "title": { "type": "string", "minLength": 1 },
+          "assignee": { "const": "ds-1017" },
+          "reads": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "writes": { "type": "array", "minItems": 1, "items": { "type": "string" }, "uniqueItems": true },
+          "resources": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+          "stub_prewired": {
+            "type": "boolean",
+            "description": "是否已在 Core SHA 中建好空桩签名与公共注册接线"
+          },
+          "test_command_id": {
+            "type": "string",
+            "description": "仅引用受信配置文件中的测试模板 ID，禁止模型直接输出任意 Shell 命令"
+          },
+          "locked_test_files": {
+            "type": "array",
+            "minItems": 1,
+            "description": "调度器对这些测试文件算 SHA-256，防止 DS 删改断言",
+            "items": { "type": "string" }
+          },
+          "instructions": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

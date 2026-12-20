@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>异构 AI 编码管线 V4.1.0 · 离线阅读版</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#ffffff; --text:#1f2937; --muted:#6b7280; --border:#e5e7eb; --accent:#2563eb; --code:#f3f4f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.68; }
+  .topbar { position:sticky; top:0; z-index:10; background:#0f172a; color:#fff; padding:12px 24px; display:flex; flex-wrap:wrap; gap:16px; align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+  .topbar .title { font-weight:700; font-size:16px; }
+  .topbar nav { display:flex; flex-wrap:wrap; gap:12px; }
+  .topbar nav a { color:#cbd5e1; text-decoration:none; font-size:14px; padding:4px 10px; border-radius:6px; background:rgba(255,255,255,.08); }
+  .topbar nav a:hover { color:#fff; background:var(--accent); }
+  .container { max-width:1080px; margin:24px auto; padding:0 16px 60px; }
+  .doc-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:28px 32px; margin-bottom:28px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  h1 { font-size:24px; border-bottom:2px solid var(--border); padding-bottom:10px; margin-top:0; }
+  h2 { font-size:19px; margin-top:28px; color:#0f172a; border-left:4px solid var(--accent); padding-left:10px; }
+  h3 { font-size:16px; margin-top:20px; color:#1e293b; }
+  blockquote { margin:12px 0; padding:10px 16px; background:#eff6ff; border-left:4px solid var(--accent); border-radius:4px; color:#1e3a8a; }
+  code { background:var(--code); padding:2px 6px; border-radius:4px; font-family:Consolas,"Courier New",monospace; font-size:13px; }
+  pre { background:#0f172a; color:#e2e8f0; padding:16px; border-radius:8px; overflow-x:auto; font-size:13px; line-height:1.5; }
+  pre code { background:transparent; padding:0; color:inherit; }
+  .code-note { font-size:12px; color:var(--muted); margin-top:10px; }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:14px; }
+  th, td { border:1px solid var(--border); padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:#f8fafc; font-weight:600; }
+  tr:nth-child(even) td { background:#fcfcfd; }
+  ul, ol { padding-left:22px; }
+  li { margin:4px 0; }
+  hr { border:none; border-top:1px solid var(--border); margin:24px 0; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">异构 AI 编码管线 V4.1.0 · 离线文档阅读器</div>
+    <nav><a href="#sec-arch">01 · 系统架构图</a>
+<a href="#sec-sm">02 · 四层状态机规范</a>
+<a href="#sec-design">03 · 工程设计规范</a>
+<a href="#sec-changelog">04 · 更新日志</a></nav>
+  </div>
+  <div class="container">
+    <section id="sec-arch" class="doc-card"><h1>异构 AI 编码管线 V4.1.0 · 系统架构图</h1>
+<blockquote><strong>版本号</strong>：<code>v4.1.0</code>（2026-12-13）<br/><strong>演进脉络</strong>：<code>v2.0.0</code>（静态单层拆单） -&gt; <code>v4.0.0</code>（两级动态展开 + 混合桥接草案） -&gt; <strong><code>v4.1.0</code>（四层状态机解耦 + 48 项故障加固 + 26 项探针实测闭环）</strong></blockquote>
+<hr/>
+<h2>一、纯文本工程架构图（适合终端 / Markdown 速览）</h2>
+<pre><code class="lang-text">================================================================================
+ 异构 AI 编码管线 V4.1.0 · 两级动态展开与四层状态机架构
+ Gemini 4 Neon (Bridge/CLI) × GPT-6.3 Astra (Bridge/CLI) × DeepSeek 1017 (OpenCode CLI)
+================================================================================
+
+ [00] 根需求准入与背压门禁 · plans 表
+ ├─ 新需求 WIP 上限（默认 &lt;= 2）；已准入需求的修复复用名额，绝不因限流死锁 (T23)
+ ├─ 绑定不可重置的总尝试预算 (root_max_attempts) 与截止时间 (root_deadline_at)
+ └─ 入口分诊：单文件低风险小改走 Fast Path（仍须经实际 Diff 复判并汇回统一交付）
+                              │
+                              ▼
+ [01] L1 宏观编排 · Gemini 4 Neon (High / Xhigh · 只读 Bridge/CLI)
+ ├─ 全局调用链分析、复用点检索、冻结跨模块契约与不变量 (INV1..N)
+ ├─ 输出严格 L1 Plan JSON（拒绝重复键与 NaN/Inf, 含 attempt_id 与路径节点类型）
+ └─ 生成独立黑盒契约测试 (kind: preserve / new)，存放于控制器独占只读目录
+                              │
+                              ▼
+ [02] 统一确定性调度器 · Python + DAG + SQLite (单连接 WAL / BEGIN IMMEDIATE)
+ ├─ 路径与依赖：DAG 无环 + 路径前缀/类型互斥检查 (T05) + 共享资源锁
+ ├─ 风险终审：受信任目录规则只升不降（核心目录强制覆写为 Astra）
+ ├─ 资源三解耦：计算槽 (Go&lt;=2, Codex&lt;=1) / 写租约 (带代次谓词) / 额度软水位
+ └─ 尝试级隔离：每次派发生成唯一 attempt_id + .orch/attempts/&lt;attempt_id&gt;/
+                              │
+             ┌────────────────┴────────────────┐
+             ▼                                 ▼
+ [03-A] L1 低风险直派               [03-B] L2 模块级架构与实现
+ OpenCode CLI · DeepSeek 1017      Astra 6.3 Medium / High (Bridge/CLI)
+ ├─ 独立短路径 Worktree + 水合      ├─ 在指定 Worktree 中实现（自动防主仓改脏）
+ ├─ 显式权限禁用 ask 与子代理       ├─ 等待人工打开不占计算槽 (WAITING_SUBMISSION)
+ ├─ 并发排空双管道 + 进程树强杀     └─ 自主选择：DIRECT / DELEGATE / TEMPLATE
+ └─ 禁止再次拆单 (depth=1 叶子)               │
+             │                    ┌───────────┴────────────┐
+             │                    ▼                        ▼
+             │               DIRECT                DELEGATE / TEMPLATE
+             │               全量自写                      │
+             │                    │                        ▼
+             │                    │    [04] 不可变 Core SHA 冻结 + Core 预检
+             │                    │    ├─ 控制器固化 Core 树，提交 Stub 预接线与单测
+             │                    │    ├─ 预检：编译/导入/PASS_TO_PASS 通过
+             │                    │    ├─ 空桩 FAIL_TO_PASS 仅允许按预期缺功能失败
+             │                    │    └─ 退出释放计算槽（写租约留待审批通过才移交）
+             │                    │                        │
+             │                    │                        ▼
+             │                    │    [05] L2 整批审批门禁（首版关闭部分批准）
+             │                    │    ├─ 子写集 ⊆ 父写集，与冻结核心/测试完全互斥
+             │                    │    ├─ 仅展开一次、子卡 &lt;= 6（首版先验 2 张）
+             │                    │    ├─ 同事务：登记成员+代次清单 + 移交子集写权 (T19)
+             │                    │    └─ 任一不合规 ──▶ 整批驳回，回 Astra 锁定 DIRECT 续接
+             │                    │                        │ (整批通过)
+             │                    │                        ▼
+             │                    │    [06] DS 并行执行池 (OpenCode CLI &lt;= 2 路)
+             │                    │    ├─ 继承不可变 Core 树，独立 Worktree 填肉
+             │                    │    ├─ 校验终结事件归属本会话 (T22)，严禁再拆单
+             │                    │    └─ 异常/失联转 UNKNOWN 隔离现场不盲目重派
+             │                    │                        │
+             └────────────────────┴────────────────────────┘
+                                  │
+                                  ▼
+ [07] 确定性单卡门禁 · 无模型推理（基于不可变树对比）
+ ├─ 树对比：git diff --no-renames --name-status -z 核对删改两端 (T02/T03)
+ ├─ 检查：无越界文件、无脏未追踪/忽略逃逸、锁定测试 SHA-256 完好
+ ├─ 必测清单：核对本卡 FAIL_TO_PASS + PASS_TO_PASS 全量执行且 0 跳过 (P0-2)
+ └─ 分类流转：
+     ├─ 通过 ────────────────────▶ [PATCH_READY]（只交带代次补丁，绝不直接送审！）
+     ├─ 上游重做 ────────────────▶ [STALE_REVERIFY]（反向依赖级联撤销，先免模型复验 T21）
+     ├─ 局部首错 ────────────────▶ 原模型带最小日志修 1 次 (generation+1)
+     ├─ 同因复发 ────────────────▶ [DIAGNOSING] Astra High -&gt; 只出 FIX_RETRY/REPLAN/HUMAN
+     └─ 环境缺失/测试申诉/触顶 ──▶ infra 隔离或 NEEDS_HUMAN（不扣模型次数）
+                                  │
+                                  ▼ (所有预期成员均按当前代次到达 PATCH_READY)
+ [08] 唯一交付组装与全量集成 · deliveries 表 (P0-1 / T17 / T24)
+ ├─ SQLite 条件更新选出唯一组装者（按成员 ID+当前代次全集核对，迟到旧补丁拒收）
+ ├─ 基于 required_base_sha 重建干净候选分支，按 DAG 合入最终净补丁
+ ├─ 实际 Diff 风险复判：Fast Path 若触及受保护文件/规则立即撤销快车道升级完整流程
+ └─ 执行全量回归 + 跨模块契约 + 控制器独占黑盒隐藏测试（缺项/跳过即拒）
+                                  │ (全通过，默认不唤醒 Astra)
+                                  ▼
+ [09] 审核额度原子硬预约 · Hard Reserve (T16 / T18 / T25 / T26)
+ ├─ 短事务重读并核对审核池全部必需窗口（Go 校验 rolling/weekly/monthly, percent=已用）
+ ├─ 核实余额回退策略（严格订阅模式若开启自动余额扣费或未知则暂停自动派单）
+ ├─ 同步移除对应软水位估算防双扣；任一窗口不足整笔回滚并保留候选等待
+                                  │
+                                  ▼
+ [10] 异构新会话独立审查 · 排除全体作者会话集合 (T15)
+ ├─ DS 独立实现 ───────────▶ Astra Medium
+ ├─ Astra / Astra+DS 组合 ─▶ Neon High 整包审查（排除骨架+子卡+修复全部作者会话）
+ └─ 高风险核心改动 ────────▶ Neon Xhigh + Astra High 新会话双复核
+                                  │
+                                  ▼
+ [11] 受限隔离反例双跑归因 (F-AGT-06 / F-AGT-08 / T20)
+ ├─ 隔离环境（无外网、无凭据、独立副本）同时在基线与候选上跑反例
+ ├─ preserve(基线过+候选断言败) 或 new(同约定断言双败) ──▶ CONFIRMED 退回重做
+ ├─ 候选通过 ───────────────────────────────────────────▶ NO_REPRO 降级建议
+ └─ 超时 / 环境故障 / 基线异常 / 审查者失联 ────────────▶ UNRESOLVED（绝不视同无阻断！）
+                                  │ (CLEAN)
+                                  ▼
+ [12] 显式人工签核与最后一跳交付 · Release Attestation
+ ├─ critical 风险先进入 [WAIT_HUMAN_APPROVAL]（正常待签，与异常 NEEDS_HUMAN 分离）
+ ├─ SHA-256 绑定：required_base_sha / base_tree / candidate_tree / manifest / rules / tests
+ └─ 最后一跳核对目标分支 == required_base_sha（原子 update-ref 或 Merge Queue, T04）
+    主干若前进则自动废止旧签核、重新组装验证，绝不静默改动用户当前分支
+
+================================================================================
+ 全局旁路与可观测性 · Reconciler + Online Backup + Metrics
+================================================================================
+ ├─ 启动单连接对账器 (Reconciler)：崩溃重启先按 attempt_id 对账已有产物防双扣
+ ├─ 在线备份 (sqlite3.Connection.backup)：随备份记录 receipt_seq 与候选摘要
+ ├─ 幂等收件与冲突隔离：同 attempt 同内容返回原收据，同 attempt 异内容拒收隔离
+ └─ 本地量化统计：首轮通过率 / 严重漏检 / P50-P90 耗时 / 人工交接次数 / 各池实耗
+================================================================================</code></pre>
+<hr/>
+<h2>二、GitHub 可视化流程图（Mermaid）</h2>
+<div class="code-note">流程图源码（可在 GitHub / Mermaid 渲染查看）</div><pre><code class="lang-mermaid">flowchart TD
+    IN[&quot;用户需求 + 边界样例&quot;] --&gt; ADM[&quot;00 根需求准入 plans (WIP&lt;=2 + 总预算)&quot;]
+    ADM --&gt; FP_CHK{&quot;Fast Path?&quot;}
+    FP_CHK --&gt;|&quot;是&quot;| FP_CARD[&quot;单卡直出 (仍受 Diff 复判约束)&quot;]
+    FP_CHK --&gt;|&quot;否&quot;| L1[&quot;01 Neon L1 编排 (只读 + 黑盒隐藏测试)&quot;]
+
+    L1 --&gt; SCH[&quot;02 统一确定性调度器 (Python + SQLite WAL)&quot;]
+    FP_CARD --&gt; SCH
+
+    SCH --&gt;|&quot;边界封闭低风险&quot;| DS1[&quot;03-A DS 直派 (OpenCode CLI)&quot;]
+    SCH --&gt;|&quot;常规/高风险&quot;| A3[&quot;03-B Astra 主力 (Bridge/CLI)&quot;]
+
+    A3 --&gt;|&quot;DIRECT&quot;| G7[&quot;07 确定性单卡门禁 (树对比 + 0跳过清单)&quot;]
+    A3 --&gt;|&quot;DELEGATE / TEMPLATE&quot;| C4[&quot;04 Core SHA 冻结 + Core 预检 (PASS_TO_PASS + 空桩预期败)&quot;]
+
+    C4 --&gt;|&quot;预检通过&quot;| G5{&quot;05 L2 整批审批门禁 (关闭部分批准)&quot;}
+    C4 --&gt;|&quot;预检失败&quot;| A3
+    G5 --&gt;|&quot;任一子卡不合规&quot;| RESUME[&quot;整批驳回 -&gt; Astra 锁定 DIRECT 续接&quot;]
+    RESUME --&gt; A3
+    G5 --&gt;|&quot;整批通过 (移交子写权)&quot;| DS2[&quot;06 DS 并行池 (OpenCode CLI &lt;= 2 路)&quot;]
+
+    DS1 --&gt; G7
+    DS2 --&gt; G7
+
+    G7 --&gt;|&quot;局部首错&quot;| FIX1[&quot;原模型修 1 次 (generation+1)&quot;]
+    FIX1 --&gt; G7
+    G7 --&gt;|&quot;同因复发&quot;| DIAG[&quot;DIAGNOSING (Astra High)&quot;]
+    DIAG --&gt;|&quot;FIX_RETRY&quot;| A3
+    DIAG --&gt;|&quot;LOCAL_REPLAN&quot;| L1
+    DIAG --&gt;|&quot;NEEDS_HUMAN&quot;| STOP[&quot;NEEDS_HUMAN (异常停机保现场)&quot;]
+
+    G7 --&gt;|&quot;通过&quot;| PR[&quot;PATCH_READY (仅交付带代次补丁)&quot;]
+    PR --&gt;|&quot;上游变更&quot;| STALE[&quot;STALE_REVERIFY (免模型先复验)&quot;]
+    STALE --&gt;|&quot;通过&quot;| PR
+    STALE --&gt;|&quot;失败&quot;| SCH
+
+    PR --&gt;|&quot;全部预期成员按当前代次到齐&quot;| M8[&quot;08 唯一组装者 + 干净重建 + Diff 复判 + 全量/隐藏回归&quot;]
+    M8 --&gt;|&quot;集成通过&quot;| Q9[&quot;09 审核额度原子硬预约 (必需全窗口)&quot;]
+    M8 --&gt;|&quot;集成失败&quot;| SCH
+
+    Q9 --&gt; R10[&quot;10 异构独立审查 (排除全体作者会话)&quot;]
+    R10 --&gt; CE11[&quot;11 隔离沙箱反例双跑归因 (基线 vs 候选)&quot;]
+
+    CE11 --&gt;|&quot;CONFIRMED (未触熔断)&quot;| SCH
+    CE11 --&gt;|&quot;UNRESOLVED / 触顶&quot;| STOP
+    CE11 --&gt;|&quot;CLEAN (critical)&quot;| WHA[&quot;WAIT_HUMAN_APPROVAL (正常待签)&quot;]
+    CE11 --&gt;|&quot;CLEAN (常规)&quot;| REL[&quot;12 SHA-256 签核 + 最后一跳基线原子核对&quot;]
+    WHA --&gt;|&quot;人工批准&quot;| REL</code></pre>
+<hr/>
+<h2>三、历史架构对比</h2>
+<ul><li>V2.0.0 基线图与设计简报已归档至 <a href="../04-历史版本归档/v2.0.0/Architecture.png" target="_blank">../04-历史版本归档/v2.0.0/Architecture.png</a> 与 <a href="../04-历史版本归档/v2.0.0/AI-Coding-Pipeline.pdf" target="_blank">../04-历史版本归档/v2.0.0/AI-Coding-Pipeline.pdf</a>。</li></ul></section>
+<section id="sec-sm" class="doc-card"><h1>异构 AI 编码管线 V4.1.0 · 重新编排状态机规范</h1>
+<blockquote><strong>版本</strong>：<code>v4.1.0</code>（2026-12-13）<br/><strong>修订依据</strong>：整合 <code>DESIGN-REVIEW.md</code>（4 P0 + 6 P1）、<code>FAILURE-AUDIT.md</code>（第二轮故障审查）、<code>failure-scenarios-v1.1.json</code>（48 项故障，29 P0 + 19 P1）与 <code>pipeline-fault-lab</code> 26 项本地探针（Windows <code>Python 3.14.6</code> + <code>SQLite 3.50.4</code> + <code>Git 2.53.0</code> 实测全通过）。</blockquote>
+<hr/>
+<h2>1. 核心架构重排原则：四层职责解耦</h2>
+<p>V4.0 原状态机把“任务执行”、“父子汇合”、“尝试收件”和“候选交付”揉在同一张状态图里，导致了 <strong>P0-1 重复组装</strong>、<strong>F-ORC-01 代次错拼</strong>、<strong>F-DB-05 迟到清理误释新锁</strong> 和 <strong>F-QTA-07 背压锁死返修</strong>。</p>
+<p>V4.1.0 将状态机彻底重构为 <strong>四个正交层次</strong>，彼此只通过带代次谓词的 SQLite <code>BEGIN IMMEDIATE</code> 原子事务交接：</p>
+<table><thead><tr><th>层次</th><th>对应表</th><th>唯一职责</th><th>解决的核心故障</th></tr></thead><tbody><tr><td><strong>L-A · 根需求准入层</strong></td><td><code>plans</code></td><td>控制新需求背压准入（WIP 上限）与<strong>不可重置</strong>的总尝试预算/截止时间</td><td><code>F-QTA-07 (T23)</code>、<code>P1-3</code></td></tr><tr><td><strong>L-B · 任务卡生产层</strong></td><td><code>tasks</code></td><td>只生产已验证净补丁（终态为 <code>PATCH_READY</code>）或管理 L2 展开；<strong>绝不直接发起交付或整包审核</strong></td><td><code>P0-1</code>、<code>F-ORC-01/02/03 (T17/T19/T21)</code></td></tr><tr><td><strong>L-C · 尝试级收件层</strong></td><td><code>attempts</code></td><td>管理 <code>attempt_id</code> 独立交接目录、代次（<code>generation</code>）、幂等收件、冲突隔离与崩溃对账</td><td><code>P0-3</code>、<code>F-DB-03/05</code>、<code>F-BRG-04/05 (T13)</code>、<code>F-CLI-06/08 (T22)</code></td></tr><tr><td><strong>L-D · 唯一交付发布层</strong></td><td><code>deliveries</code></td><td>唯一候选组装者选举、干净重建、全量/隐藏回归、<strong>集成后</strong>审核硬预约、异构复核、反例双跑归因、显式人工签核与最终基线原子核对</td><td><code>P0-1 (T24)</code>、<code>P0-2</code>、<code>P0-4</code>、<code>F-GIT-10 (T04)</code>、<code>F-AGT-07/08 (T15/T20)</code>、<code>F-QTA-05 (T18/T25/T26)</code></td></tr></tbody></table>
+<hr/>
+<h2>2. 状态图一：任务卡生产层（<code>tasks</code> DFA）</h2>
+<blockquote><strong>关键硬约束</strong>：<br/>- 子任务（<code>depth=2</code>）永远不会进入 <code>ASSEMBLING</code> 或 <code>REVIEWING</code>，通过本地门禁后只停在 <code>PATCH_READY</code>；<br/>- 首版<strong>关闭部分批准</strong>：<code>CORE_PRECHECK</code> / L2 审批中只要有任意 1 张子卡不合规，整批驳回，父卡转为 <code>RESUME_DIRECT</code> 并置 <code>strategy_locked=1</code>（强制走 <code>DIRECT</code>）；<br/>- 任何上游任务重做，立即沿反向依赖图把所有下游已完成的 <code>PATCH_READY</code> 标记置为 <code>STALE_REVERIFY</code>（<code>F-ORC-03 / T21</code>）。</blockquote>
+<div class="code-note">流程图源码（可在 GitHub / Mermaid 渲染查看）</div><pre><code class="lang-mermaid">stateDiagram-v2
+    [*] --&gt; PENDING
+    PENDING --&gt; READY : 前驱均 PATCH_READY/DONE 且路径/资源无冲突
+
+    READY --&gt; WAITING_SUBMISSION : Bridge 通道下发 attempt_id (不占计算槽)
+    READY --&gt; DISPATCHING : CLI 通道事务登记意图 + 占计算槽/写租约/软水位
+
+    DISPATCHING --&gt; RUNNING : 外部进程启动并回写 PID/Session
+    DISPATCHING --&gt; READY : 崩溃对账确认未启动且无产物 (释放槽与锁)
+
+    WAITING_SUBMISSION --&gt; INGESTING : 幂等收件成功 (attempt_id + generation 匹配)
+    RUNNING --&gt; INGESTING : CLI 终结事件归属本会话 + 固化不可变结果树
+    RUNNING --&gt; NEEDS_HUMAN : 客户端退出但服务端状态未确认 (UNKNOWN -&gt; 隔离不重派)
+
+    INGESTING --&gt; CORE_PRECHECK : Astra 输出 DELEGATE/TEMPLATE 且 expand_count==0
+    INGESTING --&gt; LOCAL_VERIFY : DIRECT / 直派 DS / L2 子卡 / Fast Path
+
+    CORE_PRECHECK --&gt; WAIT_CHILDREN : Core 预检通过 + 整批 L2 审批通过 (同事务登记成员与代次 + 移交子写租约 + 释放计算槽)
+    CORE_PRECHECK --&gt; READY : 整批驳回 (保留 Core SHA, 置 strategy_locked=1 走 DIRECT 续接)
+    CORE_PRECHECK --&gt; NEEDS_HUMAN : Core 预检失败触顶或契约冲突
+
+    WAIT_CHILDREN --&gt; DONE : 唯一交付组装者完成该父组归档
+    WAIT_CHILDREN --&gt; NEEDS_HUMAN : 任一子卡进入 NEEDS_HUMAN 或根预算耗尽
+
+    LOCAL_VERIFY --&gt; PATCH_READY : 无重命名展开写集全合规 + 必测清单0跳过全绿
+    LOCAL_VERIFY --&gt; READY : 首次局部失败且 local_repairs==0 (原模型修 1 次, generation+1)
+    LOCAL_VERIFY --&gt; DIAGNOSING : 同因复发 (local_repairs&gt;=1)
+    LOCAL_VERIFY --&gt; NEEDS_HUMAN : 写集越界/删改测试/测试申诉/熔断触顶
+
+    DIAGNOSING --&gt; READY : 诊断结论 FIX_RETRY (携带根因定位, 受根总预算约束)
+    DIAGNOSING --&gt; NEEDS_HUMAN : 诊断结论 LOCAL_REPLAN (超限) 或 NEEDS_HUMAN
+
+    PATCH_READY --&gt; STALE_REVERIFY : 上游依赖变更触发反向依赖级联失效 (F-ORC-03)
+    STALE_REVERIFY --&gt; PATCH_READY : 复用旧补丁在新上游上重跑门禁通过 (零模型消耗)
+    STALE_REVERIFY --&gt; READY : 复验失败，递增 generation 重新派发模型
+
+    PATCH_READY --&gt; DONE : 所属交付单元进入 DELIVERED
+    DONE --&gt; [*]
+    NEEDS_HUMAN --&gt; [*]</code></pre>
+<hr/>
+<h2>3. 状态图二：唯一交付、审核与发布层（<code>deliveries</code> DFA）</h2>
+<blockquote><strong>关键硬约束</strong>：<br/>- <strong>唯一组装者（<code>T17 / T24</code>）</strong>：仅当 <code>expected_children</code> 中<strong>每一个</strong> <code>(task_id, current_generation)</code> 均处于 <code>PATCH_READY</code> 时，通过 SQLite 条件更新（<code>UPDATE deliveries SET state=&#x27;ASSEMBLING&#x27;, assembler_claim_id=? WHERE state=&#x27;COLLECTING&#x27; ...</code>）选出唯一组装者；旧代次补丁到达一律拒收归档；<br/>- <strong>先集成，后硬预约（<code>T18 / T25 / T26</code>）</strong>：只有在 <code>INTEGRATION_VERIFY</code> 全量回归与黑盒隐藏测试 0 跳过全绿后，才进入 <code>WAIT_REVIEW_QUOTA</code> 原子扣减必需多窗口（<code>rolling/weekly/monthly</code>），任何一窗不足整笔回滚；<br/>- <strong>快车道汇回（<code>P0-4</code>）</strong>：Fast Path 拿到补丁后必须经过 <code>INTEGRATION_VERIFY</code> 的<strong>实际 Diff 风险复判</strong>，若触及受保护文件/依赖/迁移/CI 则立即置 <code>fast_path_revoked=1</code> 升入完整审核流程；<br/>- <strong>显式正常签核态（<code>P0-4</code>）</strong>：高风险任务通过反例验证后进入 <code>WAIT_HUMAN_APPROVAL</code>（正常待签），与异常停机态 <code>NEEDS_HUMAN</code> 严格分离。</blockquote>
+<div class="code-note">流程图源码（可在 GitHub / Mermaid 渲染查看）</div><pre><code class="lang-mermaid">stateDiagram-v2
+    [*] --&gt; COLLECTING
+    COLLECTING --&gt; ASSEMBLING : 条件更新选出唯一组装者 (成员 ID 与当前代次全匹配, T24)
+
+    ASSEMBLING --&gt; INTEGRATION_VERIFY : 基于 required_base_sha 干净重建候选分支并按 DAG 合入净补丁
+
+    INTEGRATION_VERIFY --&gt; WAIT_REVIEW_QUOTA : Diff 风险复判完成 + 全量回归/契约/隐藏测试 0 跳过全通过
+    INTEGRATION_VERIFY --&gt; SUPERSEDED : 集成失败定位缺陷卡 (对应子卡回 READY 并递增代次, 本交付单作废)
+    INTEGRATION_VERIFY --&gt; NEEDS_HUMAN : 基线本身失败 / 隐藏测试争议 / 触及根总预算
+
+    WAIT_REVIEW_QUOTA --&gt; REVIEWING : 短事务原子检查全部必需窗口并硬预约成功 (同步移除对应软占位, T25/T26)
+
+    REVIEWING --&gt; COUNTEREXAMPLE_VERIFY : 必需审查者全部返回结构化结论 (排除全部作者会话全集, T15)
+    REVIEWING --&gt; NEEDS_HUMAN : 审查者失联或返回 needs_evidence 且无法自动补证
+
+    COUNTEREXAMPLE_VERIFY --&gt; WAIT_HUMAN_APPROVAL : 无有效阻断 (CLEAN) 且风险为 critical
+    COUNTEREXAMPLE_VERIFY --&gt; ELIGIBLE : 无有效阻断 (CLEAN) 且非 critical
+    COUNTEREXAMPLE_VERIFY --&gt; REVIEWING : 反例脚本自身语法错且 ce_self_fix &lt; 1
+    COUNTEREXAMPLE_VERIFY --&gt; SUPERSEDED : 反例按 T20 归因为 CONFIRMED 且 review_rounds &lt; 2 (退回作者修后建新候选)
+    COUNTEREXAMPLE_VERIFY --&gt; NEEDS_HUMAN : 反例超时/环境错 (UNRESOLVED) 或触及熔断上限
+
+    WAIT_HUMAN_APPROVAL --&gt; ELIGIBLE : 人工签核绑定同一 evidence_digest
+    WAIT_HUMAN_APPROVAL --&gt; SUPERSEDED : 人工驳回退回修复
+
+    ELIGIBLE --&gt; DELIVERED : 最后一跳核对目标分支 == required_base_sha (或原子 update-ref / Merge Queue, T04)
+    ELIGIBLE --&gt; SUPERSEDED : 主干已前进，自动废止旧签核并基于新基线重建验证 (F-GIT-10)
+
+    DELIVERED --&gt; [*]
+    SUPERSEDED --&gt; [*]
+    NEEDS_HUMAN --&gt; [*]</code></pre>
+<hr/>
+<h2>4. 关键状态转移原子条件表（SQLite <code>BEGIN IMMEDIATE</code>）</h2>
+<p>所有并发竞争点都以条件更新（<code>rowcount == 1</code>）为准，绝不依赖“先 SELECT 后 UPDATE”的分离读写：</p>
+<table><thead><tr><th>关键操作</th><th>原子 SQL 谓词要求</th><th><code>rowcount == 0</code> 时的处理</th><th>验证探针</th></tr></thead><tbody><tr><td><strong>尝试收件</strong></td><td><code>WHERE task_id=? AND current_generation=? AND active_attempt_id=?</code></td><td>归档为 <code>STALE_LATE</code>，绝不触发下一步、绝不释放当前租约</td><td><code>T17 / T24</code></td></tr><tr><td><strong>幂等重复提交</strong></td><td>查 <code>attempts</code> 中同 <code>attempt_id</code>：<code>content_sha256</code> 相同返回原 <code>receipt_json</code>；不同写 <code>CONFLICT_REJECTED</code></td><td>隔离冲突载荷，不改任务状态</td><td><code>P0-3 / T11</code></td></tr><tr><td><strong>租约续期/释放</strong></td><td><code>WHERE owner_task_id=? AND owner_attempt_id=? AND owner_generation=? AND released_at IS NULL</code></td><td>记审计日志，绝不释放新尝试持有的租约</td><td><code>F-DB-05</code></td></tr><tr><td><strong>L2 整批展开</strong></td><td>单事务内：<code>UPDATE tasks SET state=&#x27;WAIT_CHILDREN&#x27;, expand_count=1</code> + 插入全部子卡 + 把可委派子集 <code>file_write</code> 租约原子转交子卡（保留 <code>frozen_core_files</code> 锁）+ 释放父计算槽</td><td>任一子卡不合规或资源不足则整笔 <code>ROLLBACK</code>，回退 <code>RESUME_DIRECT</code></td><td><code>F-ORC-02 / T19</code></td></tr><tr><td><strong>唯一组装者选举</strong></td><td><code>UPDATE deliveries SET state=&#x27;ASSEMBLING&#x27;, assembler_claim_id=? WHERE delivery_id=? AND state=&#x27;COLLECTING&#x27; AND (所有成员均 PATCH_READY 且 generation==预期代次)</code></td><td>其余并发通知直接幂等返回，零重复组装</td><td><code>P0-1 / T24</code></td></tr><tr><td><strong>多窗口硬预约</strong></td><td>单事务内检查该池全部必需窗口（<code>status=&#x27;ok&#x27;</code> 且 <code>used_percent &lt; 100</code> 且 <code>remaining_points &gt;= need</code>），按 <code>dedup_key</code> 去重，同步扣减 <code>soft_reserved</code>、增加 <code>hard_reserved</code></td><td>任一窗口不足则整笔 <code>ROLLBACK</code>，已扣窗口全部还原</td><td><code>F-QTA-04/05 / T16/T25/T26</code></td></tr><tr><td><strong>最后一跳交付</strong></td><td><code>git update-ref &lt;target_ref&gt; &lt;candidate_sha&gt; &lt;required_base_sha&gt;</code>（或附带 <code>required_base_sha</code> 交人工/Merge Queue 核验）</td><td>退出码非 0 说明主干漂移，标记 <code>SUPERSEDED</code> 重建候选</td><td><code>F-GIT-10 / T04</code></td></tr></tbody></table>
+<hr/>
+<h2>5. 反例双跑归因决策表（<code>F-AGT-08 / T20</code>）</h2>
+<p>当审查者给出可执行反例时，控制器在<strong>受限隔离环境</strong>分别对 <code>base_tree</code>（基线）与 <code>candidate_tree</code>（候选）执行同一份反例代码：</p>
+<table><thead><tr><th>行为类型 (<code>behavior_kind</code>)</th><th>基线结果</th><th>候选结果</th><th>最终判定</th><th>状态机动作</th></tr></thead><tbody><tr><td>任意</td><td>任一为 <code>infra</code> / <code>skipped</code> / <code>timeout</code></td><td>任一为 <code>infra</code> / <code>skipped</code> / <code>timeout</code></td><td><strong><code>UNRESOLVED</code></strong></td><td>暂停放行转 <code>NEEDS_HUMAN</code>（绝不视作无阻断，不扣作者次数）</td></tr><tr><td>任意</td><td>任意（非异常）</td><td><code>pass</code></td><td><strong><code>NO_REPRO</code></strong></td><td>反例未复现，不构成本地硬阻断（降级为建议项）</td></tr><tr><td><code>preserve</code>（既有行为回归）</td><td><code>pass</code></td><td><code>assertion</code>（命中对应契约）</td><td><strong><code>CONFIRMED</code></strong></td><td>硬阻断，退回作者修复并重建新候选</td></tr><tr><td><code>preserve</code>（既有行为回归）</td><td><code>assertion</code>（基线原本就挂）</td><td><code>assertion</code></td><td><strong><code>UNRESOLVED</code></strong></td><td>属既有基线问题而非本次引入，转人工核对，不误罚作者</td></tr><tr><td><code>new</code>（新增契约要求）</td><td><code>assertion</code>（缺新功能按预期失败）</td><td><code>assertion</code>（命中同一约定断言）</td><td><strong><code>CONFIRMED</code></strong></td><td>硬阻断，确认候选未满足新增契约</td></tr></tbody></table>
+<hr/>
+<h2>6. 48 项故障场景 × 状态机落点全覆盖索引</h2>
+<table><thead><tr><th>激活门禁阶段</th><th>对应故障 ID</th><th>状态机/系统落点</th></tr></thead><tbody><tr><td><strong>阶段 1 · 离线收件 (<code>offline_receiver</code>)</strong></td><td><code>F-BRG-05</code>, <code>F-DB-03</code>, <code>F-DB-04</code>, <code>F-DB-05</code>, <code>F-GIT-07</code>, <code>F-GIT-08</code></td><td>严格 JSON 入口拒重键/非有限数（<code>T13</code>）+ 启动对账器 + 在线备份 API + 带代次谓词的收件/租约更新 + 不可变树对比 <code>--no-renames -z</code>（<code>T02/T03</code>）</td></tr><tr><td><strong>阶段 2 · 两卡并行展开 (<code>parallel_delegation</code>)</strong></td><td><code>F-GIT-09</code>, <code>F-ORC-01</code>, <code>F-ORC-02</code>, <code>F-ORC-03</code>, <code>F-QTA-05</code>, <code>F-QTA-07</code></td><td>路径组件/类型前缀检查（<code>T05</code>）+ 成员代次清单与唯一组装者（<code>T17/T24</code>）+ 同事务写权移交（<code>T19</code>）+ 反向依赖级联失效（<code>T21</code>）+ 原子多窗预约（<code>T18/T25/T26</code>）+ 根准入令牌不锁返修（<code>T23</code>）</td></tr><tr><td><strong>阶段 3 · 真实自动并发 (<code>live_automation</code>)</strong></td><td><code>F-CLI-01..08</code>, <code>F-AGT-06</code>, <code>F-QTA-04</code>, <code>F-QTA-06</code>, <code>F-GIT-01..06</code>, <code>F-DB-01/02/06</code>, <code>F-SEC-01</code></td><td>私有服务/会话归属校验（<code>T22</code>）+ 禁止叶子启子代理 + 显式权限非 <code>ask</code> + 并发排空双管道与进程树强杀 + 强制隔离环境运行生成代码 + Go 三窗 <code>percent=已用</code> 与余额回退检查（<code>T16</code>）+ Windows SQLite 3.50.4 单连接写与检查点 + 临时目录与端口隔离</td></tr><tr><td><strong>阶段 4 · 完整交付签核 (<code>release</code>)</strong></td><td><code>F-GIT-10</code>, <code>F-AGT-01..05</code>, <code>F-AGT-07</code>, <code>F-AGT-08</code>, <code>F-BRG-01..04</code>, <code>F-QTA-01..03</code></td><td>最后一跳 <code>required_base_sha</code> 原子核对（<code>T04</code>）+ 完整作者会话全集排除（<code>T15</code>）+ 反例双跑归因（<code>T20</code>）+ 必测清单 0 跳过强制核对（<code>P0-2</code>）+ 显式 <code>WAIT_HUMAN_APPROVAL</code>（<code>P0-4</code>）+ <code>test_dispute</code> 申诉与防主仓改脏检查</td></tr></tbody></table></section>
+<section id="sec-design" class="doc-card"><h1>异构 AI 编码管线 V4.1.0 · 工程设计规范</h1>
+<blockquote><strong>版本</strong>：<code>v4.1.0</code>（2026-12-13）<br/><strong>目标运行环境</strong>：Windows 11 + Python 3.11+（本机实测 <code>3.14.6</code> / <code>SQLite 3.50.4</code>）+ Git 2.31+（本机实测 <code>2.53.0.windows.2</code>）+ OpenCode CLI（可用）+ Antigravity / Codex 非 CLI 交互式 Agent。</blockquote>
+<hr/>
+<h2>1. 设计目标与证据边界</h2>
+<ol><li><strong>核心目标</strong>：在保证代码正确性与可合并性的前提下，复用三份个人包月订阅（Google AI Pro / ChatGPT Plus / OpenCode Go），让强模型专注规划与骨架创造、廉价模型在硬门禁下并发规模化复制实现。</li><li><strong>证据边界</strong>：本规范已吸收 <a href="../03-故障审查与实验归档/2026-12-13/第一轮设计审查.md" target="_blank">2026-12-13 第一轮设计审查</a>、<a href="../03-故障审查与实验归档/2026-12-13/第二轮故障审查.md" target="_blank">第二轮 48 项故障审查</a> 与 <a href="../03-故障审查与实验归档/2026-12-13/Windows本机26项探针实测.json" target="_blank">Windows 本地 26 项探针实测</a>。真实仓库上的 ROI（动态展开 vs 直接实现）仍须按第 7 节的 5–10 题小样本对照实验验证后再扩大展开范围。</li></ol>
+<hr/>
+<h2>2. Schema 与持久化资产索引</h2>
+<table><thead><tr><th>资产</th><th>文件路径</th><th>核心职责</th></tr></thead><tbody><tr><td>L1 宏观编排</td><td><a href="../02-接口与数据库规范/v4.1.0/l1-plan.schema.json" target="_blank">02-接口与数据库规范/v4.1.0/l1-plan.schema.json</a></td><td>根需求计划、路径节点类型声明、黑盒隐藏测试（区分 <code>preserve</code>/<code>new</code>）</td></tr><tr><td>L2 策略与展开</td><td><a href="../02-接口与数据库规范/v4.1.0/l2-dispatch.schema.json" target="_blank">02-接口与数据库规范/v4.1.0/l2-dispatch.schema.json</a></td><td><code>DIRECT</code>/<code>DELEGATE</code>/<code>TEMPLATE</code>、<code>FAIL_TO_PASS</code>/<code>PASS_TO_PASS</code> 清单、<code>test_dispute</code></td></tr><tr><td>确定性门禁报告</td><td><a href="../02-接口与数据库规范/v4.1.0/verification-report.schema.json" target="_blank">02-接口与数据库规范/v4.1.0/verification-report.schema.json</a></td><td>树级 <code>--no-renames</code> 路径展开、必测 ID 全集核对、0 跳过强制检查、Diff 风险复判</td></tr><tr><td>独立审查与反例</td><td><a href="../02-接口与数据库规范/v4.1.0/review-counterexample.schema.json" target="_blank">02-接口与数据库规范/v4.1.0/review-counterexample.schema.json</a></td><td>三态审查结论、反例行为分类（<code>preserve</code>/<code>new</code>）与契约映射</td></tr><tr><td>最终签核凭证</td><td><a href="../02-接口与数据库规范/v4.1.0/release-attestation.schema.json" target="_blank">02-接口与数据库规范/v4.1.0/release-attestation.schema.json</a></td><td><code>required_base_sha</code>、完整作者会话排除、显式 <code>human_approval</code> 与 SHA-256 绑定</td></tr><tr><td>SQLite 七表脚本</td><td><a href="../02-接口与数据库规范/v4.1.0/state.sql" target="_blank">02-接口与数据库规范/v4.1.0/state.sql</a></td><td><code>plans</code>/<code>tasks</code>/<code>attempts</code>/<code>deliveries</code>/<code>leases</code>/<code>quota_windows</code>/<code>evidence</code></td></tr></tbody></table>
+<hr/>
+<h2>3. 混合执行通道与尝试级幂等协议（<code>P0-3</code> / <code>F-BRG-01..05</code>）</h2>
+<h3>3.1 统一适配器契约</h3>
+<p>无论底层是 <code>OpenCodeCLIAdapter</code>（全自动并发）还是 <code>InteractiveBridgeAdapter</code>（Antigravity / Codex 图形交互），所有适配器统一返回四种状态之一：</p>
+<ul><li><code>COMPLETED</code>：结构化输出合法、结果树已由控制器固化且符合契约；</li><li><code>WAITING_HUMAN</code>：等待人工交互提交或裁决（不占计算槽）；</li><li><code>FAILED</code>：确定性失败且已确认远端/本地进程已终止；</li><li><code>UNKNOWN</code>：超时、失联或服务端会话状态未确认——<strong>严禁自动重派</strong>，必须隔离工作区、保留未结算额度并等待核对（<code>F-CLI-06/08</code>）。</li></ul>
+<h3>3.2 尝试级交接目录与防串台规则</h3>
+<ul><li>每次派发生成全局唯一 <code>attempt_id</code> 与递增 <code>generation</code>，独占目录 <code>.orch/attempts/&lt;attempt_id&gt;/</code>，内含只读 <code>manifest.json</code>（含 <code>plan_id/task_id/attempt_id/generation/phase/base_tree_sha/contract_hash/expires_at</code>）与 <code>handoff.md</code>。</li><li><strong>严格 JSON 入口（<code>F-BRG-05 / T13</code>）</strong>：所有入口先经自定义解析器（<code>object_pairs_hook</code> 拒重复键，<code>parse_constant</code>/<code>parse_float</code> 拒 <code>NaN</code>/<code>Infinity</code>/溢出），再做载荷大小与嵌套深度检查，最后走 JSON Schema 校验。Bridge 粘贴格式错误时<strong>不扣重试次数</strong>，停在 <code>WAITING_SUBMISSION</code> 提示修正重提。</li><li><strong>原子提交与幂等收据</strong>：结果写入临时文件后原子改名；控制器自动计算补丁树哈希（<code>git diff --no-renames --name-status -z</code>）并核对主仓库未被改脏（<code>F-BRG-01</code>）。同 <code>attempt_id</code> 同内容返回原收据；同 <code>attempt_id</code> 异内容直接 <code>CONFLICT_REJECTED</code> 隔离；旧 <code>generation</code> 迟到只归档为 <code>STALE_LATE</code>。</li><li><strong>事务边界</strong>：SQLite <code>BEGIN IMMEDIATE</code> 事务内<strong>只做收件去重、条件状态更新与下一步意图登记</strong>；Git 命令与外部 CLI 一律在事务外执行，崩溃重启由单连接 <code>Reconciler</code> 先对账已有产物防止重复计费（<code>F-DB-03</code>）。</li></ul>
+<hr/>
+<h2>4. 三类资源解耦与额度安全（<code>P1-1</code> / <code>P1-2</code> / <code>F-QTA-01..07</code>）</h2>
+<ol><li><strong>计算槽（<code>compute_slot</code>）</strong>：<code>Codex &lt;= 1</code>，<code>Go &lt;= 2</code>。进程退出并收妥不可变快照后立即释放；Bridge 任务处于 <code>WAITING_SUBMISSION</code> 时不占计算槽。</li><li><strong>写租约（<code>file_write</code> / <code>resource_lock</code>）</strong>：按路径组件核对祖先关系与节点类型（防止 <code>profile</code> 与 <code>profile/settings.py</code> 并发冲突，<code>F-GIT-09 / T05</code>）。L2 批准时<strong>在同一事务中把子集写权从父卡移交给子卡</strong>（<code>F-ORC-02 / T19</code>），保留 <code>frozen_core_files</code> 不可写。所有续期与释放必须携带 <code>(owner_task_id, owner_attempt_id, owner_generation)</code> 谓词（<code>F-DB-05</code>）。</li><li><strong>三订阅池独立额度账本（<code>quota_windows</code>）</strong>：</li></ol>
+<ul><li>必需窗口必须齐全（例如 OpenCode Go 必须同时具备 <code>rolling</code>、<code>weekly</code>、<code>monthly</code>，且明确 <code>percent</code> 为<strong>已用百分比</strong>，剩余为 <code>100 - percent</code>，<code>F-QTA-04 / T16</code>）。</li><li>派发时在短事务内累计 <code>soft_reserved</code>；进入 <code>[09]</code> 硬预约时，在同一事务内按 <code>dedup_key</code> 去重，<strong>同步移除对应软占位并登记 <code>hard_reserved</code></strong>，任一窗口不足整笔回滚（<code>F-QTA-05 / T25/T26</code>）。</li><li><strong>严格订阅防超扣（<code>F-QTA-06</code>）</strong>：启用自动派单前必须核实 <code>use_balance_enabled == 0</code>；开启或无法确认则暂停自动派单提醒用户检查账单设置。</li><li><strong>区分 429 拥塞与耗尽（<code>F-QTA-01</code>）</strong>：遇 429 先查余额；有余量判瞬时拥塞（Go 并发降为 1 + 抖动退避），余额归零才停池。</li><li><strong>背压不锁返修（<code>F-QTA-07 / T23</code>）</strong>：WIP 上限（默认待审/活跃根需求 &lt;= 2）仅暂停<strong>新根需求准入</strong>，已准入需求的修复复用原准入名额。</li></ul>
+<hr/>
+<h2>5. 测试分层、防作弊与 Windows 环境硬约束</h2>
+<h3>5.1 三阶段结构化测试清单（<code>P0-2</code>）</h3>
+<p>严禁仅靠“测试进程退出码 == 0”放行！门禁必须解析结构化测试报告，校验 <code>required_pass_ids</code> 全部出现在 <code>passed_ids</code> 中且 <code>skipped_ids</code> 与 <code>missing_required_ids</code> 为空：</p>
+<ul><li><strong>Core 预检（<code>[04-P]</code>）</strong>：编译/导入/注册/<code>PASS_TO_PASS</code> 全过 + 测试收集成功；空桩对应的 <code>FAIL_TO_PASS</code> 允许且仅允许因预期缺失功能（如 <code>NotImplementedError</code>）失败，导入/语法/环境错一律算失败。</li><li><strong>DS 单卡门禁（<code>[07]</code>）</strong>：只跑本卡 <code>FAIL_TO_PASS</code>（由败转过）+ 相关 <code>PASS_TO_PASS</code>；其他兄弟空桩未完成不记入本卡失败。锁定 <code>locked_test_files</code> 的 SHA-256 防篡改；允许作者通过 <code>test_dispute</code> 申诉错误测试（<code>F-AGT-03</code>）。</li><li><strong>组合集成（<code>[08]</code>）</strong>：跑全量强制回归 + 跨模块契约 + 控制器独占黑盒隐藏测试（防业务代码硬编码奖励黑客 <code>F-AGT-01</code> 与语义合并幻觉 <code>F-AGT-02</code>）。</li></ul>
+<h3>5.2 Windows 本机专项加固（基于本机实测发现）</h3>
+<ul><li><strong>SQLite <code>3.50.4</code> 专项规则（<code>F-DB-06</code>）</strong>：本机 Python <code>3.14.6</code> 自带 <code>SQLite 3.50.4</code>（低于修复 WAL 重置竞态的 <code>3.50.7</code> / <code>3.51.3</code>）。在升级 SQLite 前，<strong>强制由单调度器进程以单写连接执行写入与检查点</strong>；所有连接配置 <code>timeout=30.0</code>、<code>WAL</code>、<code>synchronous=FULL</code>、<code>BEGIN IMMEDIATE</code>；备份必须走 <code>sqlite3.Connection.backup()</code> 并附带 <code>receipt_seq</code>（<code>F-DB-04 / T10</code>）。</li><li><strong>Git 与路径安全（<code>F-GIT-01..08</code>）</strong>：</li><li>所有 git 调用显式关闭全局钩子与签名（<code>-c commit.gpgSign=false -c core.hooksPath=NUL -c core.autocrlf=false</code>）；</li><li>Worktree 放短路径（如 <code>C:\orch_wt\&lt;short_id&gt;</code>）并开启 <code>core.longpaths=true</code>；</li><li>清理前核对 <code>git status --porcelain --ignored -uall</code>（<code>T06</code>），未收件改动一律先移入 <code>quarantine</code> 绝不直接强删（<code>F-GIT-01</code>）；</li><li>独立 Worktree 需做显式水合（复制模板配置/只读共享 <code>.venv</code>/内容寻址 <code>pnpm</code>），且须结合基线对照区分“环境缺包”与“候选新增错导入”（<code>F-GIT-02 / T07</code>）。</li><li><strong>OpenCode 无头进程安全（<code>F-CLI-01..08</code>）</strong>：</li><li>启动前探测版本、服务归属（优先私有服务，共享模式按会话取消并核实终结归属 <code>T22</code>）与生效权限配置（禁止任何规则落到 <code>ask</code>，禁止叶子模型再起子代理 <code>F-CLI-07</code>）；</li><li>Prompt 走尝试目录文件/stdin 避开 Windows 32KB 上限，严禁 <code>shell=True</code>，强制 <code>PYTHONUTF8=1</code> 与 <code>NO_COLOR=1</code>；</li><li>并发排空 stdout/stderr 到日志文件防管道死锁，超时通过 Win32 Job Object / <code>taskkill /F /T /PID</code> 强杀整棵进程树。</li><li><strong>生成代码执行隔离边界（<code>F-AGT-06</code>）</strong>：</li><li>任何模型生成的测试、构建脚本或反例代码在自动执行前，<strong>仅靠超时与 AST 扫描不构成真正隔离</strong>；</li><li><strong>个人可信仓库首版</strong>：默认反例验证采用“隔离只读副本 + 清空凭据环境变量 + 人工确认运行”或关闭外网的容器/沙箱（注意 Windows Sandbox 默认开启网络，必须显式 <code>&lt;Networking&gt;Disable&lt;/Networking&gt;</code>）；</li><li><strong>陌生仓库</strong>：强制在无网络、无凭据的独立容器/VM 中运行。</li></ul>
+<hr/>
+<h2>6. 分阶段激活门禁与实施顺序</h2>
+<p>严格按 4 个激活阶段推进，前一级门禁全过才开启下一级能力（详细故障映射见 <code>failure-scenarios-v1.1.json</code> 的 <code>activation_gates</code>）：</p>
+<ol><li><strong>Milestone 1 · 离线收件底座（<code>offline_receiver</code>）</strong>：实现严格 JSON 解析器（<code>T13</code>）、SQLite 七表与单连接 Reconciler、在线备份、<code>attempt_id</code> 幂等交接与 <code>--no-renames</code> 树级补丁固化。</li><li><strong>Milestone 2 · 两张模拟子卡并流（<code>parallel_delegation</code>）</strong>：先验证 2 张子卡（再扩到 6 张）的整批展开/整批续写、<code>PATCH_READY</code> 唯一组装者（<code>T24</code>）、写租约移交（<code>T19</code>）、反向依赖级联失效（<code>T21</code>）与多窗原子预约（<code>T25/T26</code>）。</li><li><strong>Milestone 3 · 接入真实 OpenCode CLI（<code>live_automation</code>）</strong>：完成四项开机前核实（CLI 版本与服务归属、叶子禁子代理、运行环境隔离、订阅余额回退关闭），先在独立空白仓库跑通 1 路再放开 2 路。</li><li><strong>Milestone 4 · 完整交付与小样本 ROI 检验（<code>release</code>）</strong>：接通全量/隐藏回归、审核硬预约、全作者排除复核（<code>T15</code>）、反例双跑归因（<code>T20</code>）、<code>WAIT_HUMAN_APPROVAL</code> 与 <code>required_base_sha</code> 最后一跳核对（<code>T04</code>）。</li></ol>
+<hr/>
+<h2>7. 最小故障注入验收清单（编码后必过）</h2>
+<table><thead><tr><th>#</th><th>故障注入场景</th><th>必须观察到的结果</th></tr></thead><tbody><tr><td>1</td><td>子卡 A 完成，子卡 B 仍为空桩</td><td>A 停在 <code>PATCH_READY</code>，父卡保持 <code>WAIT_CHILDREN</code>，组装与审核次数均为 <code>0</code></td></tr><tr><td>2</td><td>A1 失效改派 A2 后，按 <code>X -&gt; 1 -&gt; B -&gt; 2 -&gt; R</code> 乱序重放</td><td>仅产生 1 份 <code>[[A,2],[B,1]]</code> 候选与 1 次预约，A1 迟到被拒收（<code>T17/T24</code>）</td></tr><tr><td>3</td><td>部分子卡不满足审批规则</td><td>整批退回 Astra 锁定 <code>DIRECT</code> 续写，0 张 DS 卡发出</td></tr><tr><td>4</td><td>旧交接文件晚到或同 <code>attempt_id</code> 提交不同内容</td><td>当前 <code>generation</code>、写租约和补丁均不变；冲突载荷被隔离拒收</td></tr><tr><td>5</td><td>必测项被 <code>@unittest.skip</code> 跳过但进程返回退出码 <code>0</code></td><td>门禁强制拒绝，报告明确列出 <code>skipped_ids</code> / <code>missing_required_ids</code></td></tr><tr><td>6</td><td>收件后、组装前或写 DB 前杀掉调度器</td><td>重启 Reconciler 自动对账继续组装，不重复派单、不泄露槽位与租约</td></tr><tr><td>7</td><td>Fast Path 单文件改动触及受保护文件/依赖/迁移/CI</td><td>自动置 <code>fast_path_revoked=1</code> 升入完整审核流程，禁止轻审交付</td></tr><tr><td>8</td><td>已签核候选遇到主干前进</td><td>最后一跳核对失败，旧签核自动失效，基于新基线重建验证（<code>T04</code>）</td></tr><tr><td>9</td><td>上游依赖重做（如 A 从 v1 升 v2）</td><td>下游 B、C 的 <code>PATCH_READY</code> 全部级联失效进入 <code>STALE_REVERIFY</code>，无关 D 保留（<code>T21</code>）</td></tr><tr><td>10</td><td>8 并发抢最后 1 份审核配额 / 3 窗中第 3 窗为 0</td><td>仅 1 个获批其余暂缓；第 3 窗失败时前 2 窗扣减全回滚（<code>T25/T26</code>）</td></tr></tbody></table>
+<blockquote><strong>是否开启二次展开的实证准入标准</strong>：在个人真实仓库选取 5–10 个历史需求，同基线对照 <strong>Astra <code>DIRECT</code></strong> vs <strong>Astra 骨架 + DS 叶子</strong>，对比可合并率、严重漏检、各池实耗、人工交接次数与等待时长；仅当质量持平且节约的额度明显抵消交接与返工开销时，才扩大 L2 展开比例。</blockquote></section>
+<section id="sec-changelog" class="doc-card"><h1>Changelog</h1>
+<p>本项目采用语义化版本号（SemVer：<code>MAJOR.MINOR.PATCH</code>），记录异构 AI 编码管线的架构演进与故障加固历程。</p>
+<h2>[v4.1.0] - 2026-12-13</h2>
+<h3>Added</h3>
+<ul><li><strong>四层正交状态机（<a href="01-主线文档-v4.1.0/02-四层状态机规范.md" target="_blank">STATE-MACHINE.md</a>）</strong>：将根需求准入（<code>plans</code>）、任务卡补丁生产（<code>tasks</code> -&gt; <code>PATCH_READY</code>）、尝试级幂等收件（<code>attempts</code>）与唯一交付发布（<code>deliveries</code>）彻底解耦。</li><li><strong>V4.1.0 升级版 Schema 与 7 表 SQLite DDL（<a href="02-接口与数据库规范/v4.1.0/" target="_blank">02-接口与数据库规范/v4.1.0/</a>）</strong>：新增 <code>plans</code>、<code>deliveries</code>、<code>quota_windows</code>，强化 <code>attempts</code> 回调令牌与单调代次（<code>generation</code>）谓词。</li><li><strong>48 项故障审查与 26 项实测探针归档（<a href="03-故障审查与实验归档/2026-12-13/" target="_blank">03-故障审查与实验归档/2026-12-13/</a>）</strong>：合并第一轮设计审查、28 项初始推演与 Astra 第二轮新增 20 项故障（共 29 P0 + 19 P1），并附带 Windows 本机实测输出（<code>Python 3.14.6</code> / <code>SQLite 3.50.4</code> / <code>Git 2.53.0</code>）。</li></ul>
+<h3>Changed &amp; Fixed</h3>
+<ul><li><strong>P0-1 / F-ORC-01</strong>：引入 <code>PATCH_READY</code> 与 SQLite 条件更新唯一组装者，按 <code>(task_id, current_generation)</code> 成员清单汇合；首版关闭部分批准（整批过或整批回 Astra 锁定 <code>DIRECT</code> 续写）。</li><li><strong>P0-2</strong>：建立 <code>FAIL_TO_PASS</code> / <code>PASS_TO_PASS</code> 三阶段测试清单，封堵“必测项被跳过但进程退出码为 0”的门禁绕过漏洞。</li><li><strong>P0-3 / F-DB-03/05</strong>：交接单改按 <code>attempt_id</code> 独立目录隔离，区分 <code>WAITING_SUBMISSION</code> 与计算槽；收件/租约释放/退款强制带 <code>(owner_task_id, owner_attempt_id, owner_generation)</code> 谓词。</li><li><strong>P0-4 / F-GIT-10 / F-AGT-07/08</strong>：Fast Path 汇回统一交付并按实际 Diff 复判风险；高风险任务新增显式正常签核态 <code>WAIT_HUMAN_APPROVAL</code>；审查排除全体作者会话全集；反例按基线/候选双跑归因，任何环境故障/超时保持 <code>UNRESOLVED</code>；最后一跳合入前强制核对 <code>required_base_sha</code>。</li><li><strong>F-ORC-02 / F-ORC-03 / F-QTA-04..07</strong>：L2 展开同事务移交子集写权；上游重做沿反向依赖图级联置 <code>STALE_REVERIFY</code>；多窗口硬预约采用短事务原子检查与回滚；WIP 背压只限新需求准入，不锁死已准入需求返修。</li><li><strong>F-DB-06（Windows 本机适配）</strong>：针对本机实测 <code>SQLite 3.50.4</code>，在升级至 <code>3.50.7</code> / <code>3.51.3</code> 前强制单连接执行写与检查点，并使用在线备份 API。</li></ul>
+<hr/>
+<h2>[v4.0.0] - 2026-12-13</h2>
+<h3>Added</h3>
+<ul><li>提出 <strong>两级动态任务展开架构</strong>（L1 Neon 宏观编排 -&gt; L2 Astra <code>DIRECT</code> / <code>DELEGATE</code> / <code>TEMPLATE</code> -&gt; L2 DS 1017 并行填肉，深度锁死 <code>depth &lt;= 2</code>）。</li><li>引入 <strong>混合执行通道（Hybrid Transport）</strong>，支持 OpenCode CLI 全自动并发 + Antigravity / Codex 非 CLI 文件桥接。</li><li>产出初版 5 份 JSON Schema 与 4 表 SQLite 设计（归档于 <code>04-历史版本归档/v4.0.0/</code> 与 <code>02-接口与数据库规范/v4.0.0/</code>）。</li></ul>
+<hr/>
+<h2>[v2.0.0] - 2026-12-12</h2>
+<h3>Added</h3>
+<ul><li>初始异构 AI 编码管线架构设计（<a href="04-历史版本归档/v2.0.0/AI-Coding-Pipeline.pdf" target="_blank">AI-Coding-Pipeline.pdf</a> 与 <a href="04-历史版本归档/v2.0.0/Architecture.png" target="_blank">Architecture.png</a>）。</li><li>配套离线实验包 <a href="05-离线实验包/v2.0.0-pipeline-lab/" target="_blank">05-离线实验包/v2.0.0-pipeline-lab/</a>（20 项本地单测 + 真实 Git worktree 反例演练 + 配对 Bootstrap 统计工具）。</li></ul></section>
+  </div>
+</body>
+</html>

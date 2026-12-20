@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4/release-attestation.schema.json",
+  "title": "ReleaseAttestation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_digest",
+    "bindings",
+    "gates_passed",
+    "attestations",
+    "eligible_for_merge",
+    "rollback_hint"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.0" },
+    "evidence_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_sha",
+        "candidate_sha",
+        "contract_version",
+        "verification_rules_hash",
+        "test_suite_hash"
+      ],
+      "properties": {
+        "base_sha": { "type": "string" },
+        "candidate_sha": { "type": "string" },
+        "contract_version": { "type": "string" },
+        "verification_rules_hash": { "type": "string" },
+        "test_suite_hash": { "type": "string" }
+      }
+    },
+    "gates_passed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["local", "scope", "integration", "hidden_tests", "counterexample_clean"],
+      "properties": {
+        "local": { "const": true },
+        "scope": { "const": true },
+        "integration": { "const": true },
+        "hidden_tests": { "const": true },
+        "counterexample_clean": { "const": true }
+      }
+    },
+    "attestations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "session_id", "bound_digest", "verdict", "blocker_count"],
+        "properties": {
+          "role": { "enum": ["astra-medium", "neon-high", "neon-xhigh", "astra-high", "human"] },
+          "session_id": { "type": "string", "minLength": 1 },
+          "bound_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "verdict": { "const": "pass" },
+          "blocker_count": { "const": 0 }
+        }
+      }
+    },
+    "eligible_for_merge": { "type": "boolean" },
+    "rollback_hint": { "type": "string" }
+  }
+}

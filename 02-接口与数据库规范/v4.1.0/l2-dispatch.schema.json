@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "v4.1.0/l2-dispatch.schema.json",
+  "title": "L2DispatchV4_1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "parent_task_id",
+    "strategy",
+    "changed_files",
+    "contract_conflict",
+    "test_dispute"
+  ],
+  "properties": {
+    "schema_version": { "const": "v4.1.0" },
+    "attempt_id": {
+      "type": "string",
+      "description": "必须匹配控制器下发的尝试级回调令牌 (P0-3/F-DB-05)",
+      "minLength": 8,
+      "maxLength": 64
+    },
+    "parent_task_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]{0,15}$" },
+    "strategy": {
+      "enum": ["DIRECT", "DELEGATE", "TEMPLATE"],
+      "description": "首版仅支持整批批准或整批续写；续接卡锁定 DIRECT (P0-1)"
+    },
+    "changed_files": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "contract_conflict": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["location", "reason", "proposed_contract"],
+      "properties": {
+        "location": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "proposed_contract": { "type": "string", "minLength": 1 }
+      }
+    },
+    "test_dispute": {
+      "type": ["object", "null"],
+      "description": "实现者怀疑受保护测试本身违背契约时的只读申诉通道，严禁私自改测试 (F-AGT-03)",
+      "additionalProperties": false,
+      "required": ["test_id", "invariant_id", "reason"],
+      "properties": {
+        "test_id": { "type": "string", "minLength": 1 },
+        "invariant_id": { "type": "string", "pattern": "^INV[0-9]+$" },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scope_extension_request": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "frozen_core_files": {
+      "type": "array",
+      "description": "DELEGATE/TEMPLATE 时声明的冻结核心文件（含公共注册表、接口与锁定测试文件），与子卡 writes 必须完全互斥 (P0-2)",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "core_pass_to_pass_ids": {
+      "type": "array",
+      "description": "Core 预检阶段必须保持通过的既有回归测试 ID 列表 (P0-2)",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "template_exemplar_path": { "type": ["string", "null"] },
+    "subtasks": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "仅当 strategy 为 DELEGATE 或 TEMPLATE 时非空；首版建议先验证 2 张子卡再扩至 6 张；子任务 depth=2 严禁再拆",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subtask_id",
+          "title",
+          "assignee",
+          "reads",
+          "writes",
+          "path_types",
+          "resources",
+          "stub_prewired",
+          "test_command_id",
+          "fail_to_pass_ids",
+          "pass_to_pass_ids",
+          "locked_test_files",
+          "instructions"
+        ],
+        "properties": {
+          "subtask_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_-]{0,15}\\.[1-6]$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "assignee": { "const": "ds-1017" },
+          "reads": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "writes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "path_types": {
+            "type": "object",
+            "additionalProperties": { "enum": ["file", "dir"] }
+          },
+          "resources": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+          "stub_prewired": { "type": "boolean" },
+          "test_command_id": {
+            "type": "string",
+            "description": "仅允许引用受信配置中的命令模板 ID，禁止模型拼 Shell 命令"
+          },
+          "fail_to_pass_ids": {
+            "type": "array",
+            "minItems": 1,
+            "description": "本子卡在 Core 阶段应按预期缺失功能失败、完成后必须变为通过的新增测试 ID (P0-2)",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          },
+          "pass_to_pass_ids": {
+            "type": "array",
+            "description": "本子卡执行期间必须保持通过的相关既有回归测试 ID (P0-2)",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          },
+          "locked_test_files": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          },
+          "instructions": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
